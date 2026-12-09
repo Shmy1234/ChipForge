@@ -1,0 +1,46 @@
+# ChipForge: context
+## Purpose
+Embedded inference requires tradeoffs among arithmetic, memory traffic, latency and hardware cost. ChipForge gives architecture researchers and accelerator developers a simulated co-design toolkit for evaluating configurable quantized inference designs.
+## Required release
+- A C reference inference runtime.
+- SystemVerilog RTL simulation and automated bit-exact tests.
+- A CPU cost model.
+- Small design-space exploration, with online synthesis where feasible.
+## Optional extensions
+- Optional: bounded synthesis sweeps in permitted hosted runners.
+- Optional: an existing simulated RISC-V host and C driver integration.
+- Optional: multi-fidelity search and Pareto-front visualization.
+- Optional: broader inference workloads when the CPU resource envelope permits.
+## Out of scope
+- Physical FPGA deployment, fabrication or chip tapeout.
+- Hand-written assembly or required physical hardware.
+- Claiming modeled energy as measured silicon energy.
+- Guaranteed synthesis reductions or hardware improvements from appendix targets.
+## Stack
+- C for reference inference, tensor packing and simulated driver behavior.
+- SystemVerilog for configurable accelerator RTL.
+- Python for verification, cost models and design-space search.
+- Candidate: Verilator for CPU RTL simulation; cocotb for automated verification.
+- Candidate: NumPy for numerical references; CMake for native builds.
+- Optional technologies: Yosys for synthesis estimates; an existing RISC-V simulator for host integration.
+## Engineering constraints
+- Provide online CPU development, installation, testing, benchmarking, packaging and demonstration.
+- Start with the unverified planning envelope of 2 vCPUs, 4 GB RAM and 10 GB storage.
+- Use GitHub Actions for builds, tests, benchmark smoke tests and release packaging.
+- Keep all hardware execution software-simulated.
+- Specify quantization, accumulation, rounding and requantization for bit-exact comparison.
+- Seed workloads and searches; use small licensed models or generated tensors.
+- Verify hosted tool support and require no mandatory incremental spend.
+## Evidence rules
+- Separate measured CPU runtime, simulated RTL cycles and synthesis estimates.
+- Label energy and area cost-model outputs as estimates with explicit assumptions.
+- State that physical hardware and silicon measurements are unvalidated.
+- Report bit-exact failures, search budgets, repeated comparisons and negative results.
+- Registry status is planning, with no verified release.
+## Key risks
+- Hosted Verilator/Yosys support is not yet verified.
+- Cost models may misrank designs without calibration.
+## Open questions for the owner
+- Which small quantized workloads and accelerator configurations define the first release?
+- Which permitted hosted runner and fallback support RTL simulation and optional synthesis?
+- What cost-model assumptions and validation criteria should govern design comparisons?

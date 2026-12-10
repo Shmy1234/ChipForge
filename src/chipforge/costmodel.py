@@ -23,6 +23,9 @@ class Assumptions:
 class Features:
     compute: float
     load: float
+    operand_bytes: float = 0.0
+    macs: float = 0.0
+    out_bytes: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,15 +51,17 @@ def describe_assumptions(assumptions: Assumptions) -> dict[str, float | str]:
 
 
 def analytic_features(config: ArrayConfig, model: Model, batch: int) -> Features:
-    compute = 0.0
-    load = 0.0
+    compute = load = operand = macs = out_bytes = 0.0
     row_tiles = ceil_div(batch, config.rows)
     for layer in model.layers:
         tiles = row_tiles * ceil_div(layer.out_dim, config.cols)
         compute += tiles * tile_cycles(layer.in_dim, config.rows, config.cols)
         operand_bytes = config.rows * layer.in_dim + layer.in_dim * config.cols
         load += tiles * ceil_div(operand_bytes, config.bytes_per_cycle)
-    return Features(compute, load)
+        operand += tiles * operand_bytes
+        macs += batch * layer.in_dim * layer.out_dim
+        out_bytes += batch * layer.out_dim
+    return Features(compute, load, operand, macs, out_bytes)
 
 
 def fit_cost_model(points: list[Features], observed: list[float]) -> CostModel:
@@ -94,5 +99,20 @@ def model_energy_pj(
         result.macs * assumptions.mac_pj
         + result.sram_bytes * assumptions.sram_byte_pj
         + result.dram_bytes * assumptions.dram_byte_pj
+        + idle * assumptions.idle_pe_cycle_pj
+    )
+
+
+def predicted_energy_pj(
+    config: ArrayConfig,
+    features: Features,
+    cycles: float,
+    assumptions: Assumptions = Assumptions(),
+) -> float:
+    idle = max(0.0, cycles * config.rows * config.cols - features.macs)
+    return (
+        features.macs * assumptions.mac_pj
+        + features.operand_bytes * (assumptions.sram_byte_pj + assumptions.dram_byte_pj)
+        + features.out_bytes * assumptions.dram_byte_pj
         + idle * assumptions.idle_pe_cycle_pj
     )

@@ -65,7 +65,12 @@ function announce(message) {
 
 function showError(message) {
   const s = $("state");
-  s.textContent = message;
+  s.setAttribute("role", "alert");
+  s.replaceChildren(
+    el("strong", {}, "Report unavailable"),
+    el("p", {}, message),
+    el("a", { href: "report.json" }, "Open the report data"),
+  );
   s.className = "state error";
   s.hidden = false;
   $("app").hidden = true;
@@ -76,7 +81,7 @@ function readStoredTheme() {
     const saved = window.localStorage ? window.localStorage.getItem(THEME_KEY) : null;
     if (saved === "light" || saved === "dark") return saved;
   } catch (e) {
-    return null;
+    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
   }
   if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
   return "dark";
@@ -87,7 +92,6 @@ function applyTheme(theme, persist = true) {
   document.documentElement.dataset.theme = state.theme;
   const btn = $("themeToggle");
   if (btn) {
-    btn.textContent = state.theme === "dark" ? "Light theme" : "Dark theme";
     btn.setAttribute("aria-pressed", state.theme === "light" ? "true" : "false");
   }
   if (persist) {
@@ -153,7 +157,7 @@ function syncHash() {
   const next = serializeHashState(state);
   try {
     if (window.location.hash !== next) {
-      if (window.history && window.history.replaceState && window.location.protocol !== "file:") {
+      if (window.history && window.history.replaceState) {
         window.history.replaceState(null, "", next || window.location.pathname + window.location.search);
       } else {
         window.location.hash = next;
@@ -192,6 +196,9 @@ function load() {
     if (!report || !Array.isArray(report.points) || report.points.length === 0) {
       throw new Error("The report contains no configurations.");
     }
+    if (!report.workload?.dims?.length || !report.budget || !report.calibration || !report.model_driven || !report.assumptions) {
+      throw new Error("The report is missing workload or calibration data.");
+    }
     return report;
   } catch (e) {
     showError(`Could not read the report: ${e.message}`);
@@ -224,33 +231,37 @@ function logTicks(lo, hi) {
   return out;
 }
 
+function chartWidth(id, fallback) {
+  return Math.max(265, $(id).clientWidth || fallback);
+}
+
 function frame(host, w, h, m, xs, ys, xlabel, ylabel, xticks, yticks) {
   host.replaceChildren();
-  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${ylabel} against ${xlabel}` });
+  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, role: "group", "aria-label": `${ylabel} against ${xlabel}` });
   for (const t of xticks) {
     const x = xs(t);
     svg.append(svgEl("line", { x1: x, x2: x, y1: m.t, y2: h - m.b, class: "grid-line" }));
-    svg.append(svgEl("text", { x, y: h - m.b + 16, "text-anchor": "middle" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
+    svg.append(svgEl("text", { x, y: h - m.b + 19, "text-anchor": "middle", "aria-hidden": "true" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
   }
   for (const t of yticks) {
     const y = ys(t);
     svg.append(svgEl("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, class: "grid-line" }));
-    svg.append(svgEl("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
+    svg.append(svgEl("text", { x: m.l - 6, y: y + 4, "text-anchor": "end", "aria-hidden": "true" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
   }
   svg.append(svgEl("line", { x1: m.l, x2: w - m.r, y1: h - m.b, y2: h - m.b, class: "axis" }));
   svg.append(svgEl("line", { x1: m.l, x2: m.l, y1: m.t, y2: h - m.b, class: "axis" }));
-  svg.append(svgEl("text", { x: (m.l + w - m.r) / 2, y: h - 6, "text-anchor": "middle" }, xlabel));
-  svg.append(svgEl("text", { x: 14, y: (m.t + h - m.b) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(m.t + h - m.b) / 2})` }, ylabel));
+  svg.append(svgEl("text", { x: (m.l + w - m.r) / 2, y: h - 8, "text-anchor": "middle", class: "axis-label", "aria-hidden": "true" }, xlabel));
+  svg.append(svgEl("text", { x: 16, y: (m.t + h - m.b) / 2, "text-anchor": "middle", class: "axis-label", "aria-hidden": "true", transform: `rotate(-90 16 ${(m.t + h - m.b) / 2})` }, ylabel));
   host.append(svg);
   return svg;
 }
 
-const tip = el("div", { class: "tip", hidden: "" });
+const tip = el("div", { class: "tip", hidden: "", "aria-hidden": "true" });
 if (document.body) document.body.append(tip);
 function showTip(event, text) {
   tip.textContent = text;
   tip.hidden = false;
-  tip.style.left = `${Math.min(event.clientX + 12, window.innerWidth - 240)}px`;
+  tip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - 238))}px`;
   tip.style.top = `${event.clientY + 12}px`;
 }
 const hideTip = () => { tip.hidden = true; };
@@ -283,19 +294,20 @@ function focusSelectedTarget(i, options) {
   }
 }
 
-function dot(svg, p, i, cx, cy, r, cls, chartId, navOrder) {
+function dot(svg, p, i, cx, cy, r, cls, chartId, navOrder, detail) {
   const d = svgEl("circle", {
     cx,
     cy,
     r,
     class: `dot ${cls}${i === state.selected ? " sel" : ""}`,
-    tabindex: "0",
+    tabindex: i === state.selected ? "0" : "-1",
     role: "button",
     "data-idx": i,
     "data-chart": chartId,
-    "aria-label": `${name(p)}, ${fmt(p.cycles)} cycles, ${p.on_front ? "Pareto front" : "dominated"}`,
+    "aria-pressed": i === state.selected ? "true" : "false",
+    "aria-label": detail,
   });
-  d.addEventListener("click", () => select(i));
+  d.addEventListener("click", () => select(i, { focusChart: chartId }));
   d.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -308,7 +320,7 @@ function dot(svg, p, i, cx, cy, r, cls, chartId, navOrder) {
       select(next, { focusChart: chartId });
     }
   });
-  d.addEventListener("mousemove", (e) => showTip(e, `${name(p)}: ${fmt(p.cycles)} cyc`));
+  d.addEventListener("mousemove", (e) => showTip(e, detail));
   d.addEventListener("mouseleave", hideTip);
   svg.append(d);
 }
@@ -317,41 +329,55 @@ const radius = (p, all) => 4 + (2 * Math.log2(p.scratch_bytes / Math.min(...all.
 
 function drawScatter() {
   const pts = state.report.points, ax = AXES[state.x], ay = AXES[state.y];
-  const w = 640, h = 380, m = { l: 64, r: 16, t: 12, b: 40 };
+  const w = chartWidth("scatter", 808), h = w < 460 ? 296 : 446;
+  const m = { l: 69, r: 24, t: 23, b: 47 };
   const ext = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
-  const pad = (e) => [Math.max(0, e[0] - (e[1] - e[0]) * 0.05), e[1] + (e[1] - e[0]) * 0.05];
+  const pad = ([lo, hi]) => {
+    const padding = (hi - lo || Math.max(1, Math.abs(hi))) * 0.07;
+    return [Math.max(0, lo - padding), hi + padding];
+  };
   const [x0, x1] = pad(ext(state.x)), [y0, y1] = pad(ext(state.y));
   const xs = scale([x0, x1], [m.l, w - m.r]), ys = scale([y0, y1], [h - m.b, m.t]);
-  const svg = frame($("scatter"), w, h, m, xs, ys, `${ax.label} (${ax.unit}, ${ax.evidence})`, `${ay.label} (${ay.unit}, ${ay.evidence})`, niceTicks(x0, x1), niceTicks(y0, y1));
+  const axisLabel = (axis) => axis.unit === "cycles" ? "Cycles (simulated)" : `${axis.unit === "inferences / 1k cycles" ? "Inf. / 1k cycles" : `${axis.label}, ${axis.unit}`} (${axis.evidence})`;
+  const svg = frame($("scatter"), w, h, m, xs, ys, axisLabel(ax), axisLabel(ay), niceTicks(x0, x1, w < 460 ? 3 : 6), niceTicks(y0, y1));
   const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a][state.x] - pts[b][state.x]) || (pts[a][state.y] - pts[b][state.y]));
-  const drawOrder = pts.map((p, i) => i).sort((a, b) => pts[a].on_front - pts[b].on_front);
+  const priority = (i) => i === state.selected ? 2 : Number(pts[i].on_front);
+  const drawOrder = navOrder.slice().sort((a, b) => priority(a) - priority(b));
+  const value = (axis, amount) => `${fmt(amount, axis.unit.startsWith("inferences") ? 1 : 0)} ${axis.unit} (${axis.evidence})`;
   for (const i of drawOrder) {
-    dot(svg, pts[i], i, xs(pts[i][state.x]), ys(pts[i][state.y]), radius(pts[i], pts), pts[i].on_front ? "front" : "rest", "scatter", navOrder);
+    const p = pts[i];
+    const detail = `${name(p)}, ${value(ax, p[state.x])}, ${value(ay, p[state.y])}, ${p.on_front ? "Pareto front" : "dominated"}`;
+    dot(svg, p, i, xs(p[state.x]), ys(p[state.y]), radius(p, pts), p.on_front ? "front" : "rest", "scatter", navOrder, detail);
   }
 }
 
 function drawRoofline() {
   const { points: pts, bytes_per_cycle: bw } = state.report;
-  const w = 560, h = 340, m = { l: 56, r: 16, t: 12, b: 40 };
+  const w = chartWidth("roofline", 560), h = w < 460 ? 285 : 330;
+  const m = { l: 59, r: 20, t: 20, b: 47 };
   const xmin = Math.min(...pts.map((p) => p.intensity_macs_per_byte)) / 1.5;
   const xmax = Math.max(...pts.map((p) => p.intensity_macs_per_byte)) * 1.5;
   const peaks = [...new Set(pts.map((p) => p.peak_macs_per_cycle))].sort((a, b) => a - b);
   const ymin = Math.min(...pts.map((p) => p.macs_per_cycle)) / 1.5, ymax = peaks[peaks.length - 1] * 1.3;
   const xs = scale([xmin, xmax], [m.l, w - m.r], true), ys = scale([ymin, ymax], [h - m.b, m.t], true);
-  const svg = frame($("roofline"), w, h, m, xs, ys, "Arithmetic intensity (MACs / DRAM byte, modeled)", "MACs per cycle (simulated)", logTicks(xmin, xmax), logTicks(ymin, ymax));
+  const svg = frame($("roofline"), w, h, m, xs, ys, "MACs / DRAM byte (modeled)", "MACs / cycle (simulated)", logTicks(xmin, xmax), logTicks(ymin, ymax));
   const bwStart = Math.max(xmin, ymin / bw);
   const bwEnd = Math.min(xmax, peaks[peaks.length - 1] / bw);
   for (const peak of peaks) {
     const ridge = peak / bw;
     const x1 = ridge <= xmax ? xs(Math.max(xmin, ridge)) : Math.max(m.l, w - m.r - 56);
-    svg.append(svgEl("line", { x1, x2: w - m.r, y1: ys(peak), y2: ys(peak), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
-    svg.append(svgEl("text", { x: w - m.r - 2, y: ys(peak) - 3, "text-anchor": "end" }, `${peak} PEs`));
+    svg.append(svgEl("line", { x1, x2: w - m.r, y1: ys(peak), y2: ys(peak), class: "roof-guide" }));
+    svg.append(svgEl("text", { x: w - m.r - 3, y: ys(peak) - 4, "text-anchor": "end", class: "roof-label" }, `${peak} PEs`));
   }
   if (bwEnd > bwStart) {
-    svg.append(svgEl("line", { x1: xs(bwStart), y1: ys(bw * bwStart), x2: xs(bwEnd), y2: ys(bw * bwEnd), stroke: "var(--mod)", "stroke-width": 2 }));
+    svg.append(svgEl("line", { x1: xs(bwStart), y1: ys(bw * bwStart), x2: xs(bwEnd), y2: ys(bw * bwEnd), class: "bandwidth-guide" }));
   }
   const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].intensity_macs_per_byte - pts[b].intensity_macs_per_byte) || (pts[a].macs_per_cycle - pts[b].macs_per_cycle));
-  pts.forEach((p, i) => dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4, p.on_front ? "front" : "rest", "roofline", navOrder));
+  for (const i of navOrder.filter((index) => index !== state.selected).concat(state.selected)) {
+    const p = pts[i];
+    const detail = `${name(p)}, ${fmt(p.intensity_macs_per_byte, 2)} MACs per DRAM byte, ${fmt(p.macs_per_cycle, 2)} MACs per cycle, ${p.on_front ? "Pareto front" : "dominated"}`;
+    dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4.5, p.on_front ? "front" : "rest", "roofline", navOrder, detail);
+  }
 }
 
 function activeCalibration() {
@@ -399,7 +425,7 @@ function drawSensitivity(c) {
     host.replaceChildren(el("div", { class: "state" }, "Sensitivity breakdown unavailable for this report."));
     return;
   }
-  const table = el("table");
+  const table = el("table", { "aria-labelledby": "sensitivity-title" });
   const thead = el("thead");
   const hr = el("tr");
   for (const label of ["Group", "N", "Mean err", "Max err", "Signed bias", "MAE cyc"]) {
@@ -424,37 +450,56 @@ function drawSensitivity(c) {
   host.replaceChildren(table);
 }
 
+
 function drawCalibration() {
-  const pts = state.report.points;
+  const { points: pts, workload, bytes_per_cycle: bus, model_driven: ranking } = state.report;
   const c = activeCalibration();
   const useCoarse = state.calVariant === "coarse" && Boolean(state.report.calibration.baseline_coarse);
   syncCalButtons();
-  const gate = $("gate");
-  gate.replaceChildren();
   const refused = c.gate === "refused";
   const prefix = useCoarse ? "Coarse v1 baseline" : "Partial-tile residency model";
-  const text = refused
-    ? `${prefix} refused: held-out maximum error ${pct(c.held_out_max_error)} exceeds the ${pct(c.limit)} limit (mean ${pct(c.held_out_mean_error)}, ${c.held_out_count} held-out, ${c.train_count} training). Exhaustive simulation is the reference.`
-    : `${prefix} passed: held-out maximum error ${pct(c.held_out_max_error)} within the ${pct(c.limit)} limit (${c.held_out_count} held-out, ${c.train_count} training). Model-driven front coverage: ${state.report.model_driven.status === "ran" ? pct(state.report.model_driven.coverage_of_exhaustive_front) : "n/a"}.`;
-  gate.append(el("div", { class: `gate ${refused ? "refused" : "pass"}`, role: "status" }, text));
+  const aligned = workload.dims.slice(0, -1).every((width) => width % bus === 0);
+  const split = `${c.train_count} training, ${c.held_out_count} held out. ${aligned ? "Bus-aligned" : "Non-bus-aligned"} workload.`;
+  const summary = refused
+    ? `Held-out max error ${pct(c.held_out_max_error)} exceeds the ${pct(c.limit)} limit. Ranking is unavailable. ${split}`
+    : `Held-out max error ${pct(c.held_out_max_error)} is within the ${pct(c.limit)} limit. ${split}`;
+  const gate = el("div", { class: `gate ${refused ? "refused" : "pass"}` });
+  gate.append(el("strong", {}, `${prefix} ${refused ? "refused" : "passed"}`), el("p", {}, summary));
+  if (!refused && !useCoarse && ranking.status === "ran") {
+    gate.append(el("p", {}, `Model-driven front coverage: ${pct(ranking.coverage_of_exhaustive_front)}.`));
+  }
+  $("gate").replaceChildren(gate);
   drawCalibrationStats(c);
   const predKey = useCoarse ? "coarse_predicted_cycles" : "predicted_cycles";
-  const w = 560, h = 290, m = { l: 64, r: 16, t: 12, b: 40 };
+  const w = chartWidth("calibration", 560), h = w < 460 ? 278 : 300;
+  const m = { l: 64, r: 20, t: 20, b: 47 };
   const all = pts.flatMap((p) => [p.cycles, Math.max(1, p[predKey])]);
   const lo = Math.max(1, Math.min(...all) / 1.2), hi = Math.max(...all) * 1.2;
   const xs = scale([lo, hi], [m.l, w - m.r], true), ys = scale([lo, hi], [h - m.b, m.t], true);
-  const svg = frame($("calibration"), w, h, m, xs, ys, "Simulated cycles", useCoarse ? "Coarse predicted cycles (modeled)" : "Predicted cycles (modeled)", logTicks(lo, hi), logTicks(lo, hi));
-  svg.append(svgEl("line", { x1: xs(lo), y1: ys(lo), x2: xs(hi), y2: ys(hi), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
+  const svg = frame($("calibration"), w, h, m, xs, ys, "Simulated cycles", useCoarse ? "Coarse cycles (modeled)" : "Predicted cycles (modeled)", logTicks(lo, hi), logTicks(lo, hi));
+  svg.append(svgEl("line", { x1: xs(lo), y1: ys(lo), x2: xs(hi), y2: ys(hi), class: "roof-guide" }));
   const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].cycles - pts[b].cycles) || (pts[a][predKey] - pts[b][predKey]));
-  pts.forEach((p, i) => dot(svg, p, i, xs(p.cycles), ys(Math.max(lo, p[predKey])), 4, p.in_training ? "train" : "held", "calibration", navOrder));
-  const key = el("p", { class: "hint" });
-  key.append(el("span", { style: "color:var(--sim)" }, "Blue: training. "), el("span", { style: "color:var(--warn)" }, "Amber: held out."));
-  $("calibration").append(key);
+  for (const i of navOrder.filter((index) => index !== state.selected).concat(state.selected)) {
+    const p = pts[i];
+    const detail = `${name(p)}, ${fmt(p.cycles)} simulated cycles, ${fmt(p[predKey], 1)} modeled cycles, ${p.in_training ? "training" : "held out"}`;
+    dot(svg, p, i, xs(p.cycles), ys(Math.max(lo, p[predKey])), 4.5, p.in_training ? "train" : "held", "calibration", navOrder, detail);
+  }
   drawSensitivity(c);
 }
 
 function drawKpis() {
   const r = state.report, pts = r.points;
+  const workload = $("workload");
+  if (workload) {
+    const details = el("dl");
+    details.append(
+      el("dt", {}, "Synthetic workload"),
+      el("dd", {}, `${r.workload.dims.join(" / ")} MLP | batch ${r.workload.batch} | seed ${r.seed}`),
+      el("dd", {}, `${r.bytes_per_cycle} B/cycle memory bus`),
+    );
+    workload.replaceChildren(details);
+    workload.hidden = false;
+  }
   const best = pts.reduce((a, b) => (b.throughput_per_kcycle > a.throughput_per_kcycle ? b : a));
   const small = pts.reduce((a, b) => (b.area_au < a.area_au ? b : a));
   const cal = r.calibration;
@@ -462,8 +507,8 @@ function drawKpis() {
     ? `held-out max ${pct(cal.held_out_max_error)} vs ${pct(cal.limit)} limit; ${pct(r.model_driven.coverage_of_exhaustive_front)} front coverage`
     : `held-out max error ${pct(cal.held_out_max_error)} vs ${pct(cal.limit)} limit`;
   const tiles = [
-    ["Configurations simulated", fmt(r.budget.simulator_runs), `${r.workload.dims.join(" > ")} MLP, batch ${r.workload.batch}, seed ${r.seed}`, "simulated", ""],
-    ["On the Pareto front", fmt(pts.filter((p) => p.on_front).length), "cycles, area and energy, all minimized", "simulated", "ok"],
+    ["Configurations simulated", fmt(r.budget.simulator_runs), "Exhaustive sweep", "simulated", ""],
+    ["On the Pareto front", fmt(pts.filter((p) => p.on_front).length), "Cycles, area and energy minimized", "sim / est / mod", ""],
     ["Peak throughput", fmt(best.throughput_per_kcycle, 1), `inferences / 1k cycles at ${name(best)}`, "simulated", ""],
     ["Smallest area", fmt(small.area_au), `a.u. at ${name(small)}`, "estimated", ""],
     ["Calibration gate", cal.gate === "pass" ? "Pass" : "Refused", gateDetail, "modeled", cal.gate === "pass" ? "ok" : "warn"],
@@ -471,33 +516,154 @@ function drawKpis() {
   $("kpis").replaceChildren(...tiles.map(([label, value, detail, ev, tone]) => {
     const k = el("div", { class: `kpi ${tone}` });
     const head = el("div", { class: "label" });
-    head.append(el("span", {}, label), el("span", { class: `badge ${ev}` }, ev));
+    head.append(el("span", {}, label));
+    if (ev) {
+      const badgeClass = ev.includes("/") ? "mixed" : ev;
+      head.append(el("span", { class: `badge ${badgeClass}` }, ev));
+    }
     k.append(head, el("div", { class: "value" }, value), el("div", { class: "detail" }, detail));
     return k;
   }));
 }
 
+
+let arrayFlowTimer = null;
+
+function stopArrayFlow() {
+  if (arrayFlowTimer !== null && typeof clearInterval === "function") {
+    clearInterval(arrayFlowTimer);
+  }
+  arrayFlowTimer = null;
+}
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function drawArray(p) {
+  stopArrayFlow();
+  const cell = Math.min(12, 118 / Math.max(p.rows, p.cols));
+  const width = p.cols * cell, height = p.rows * cell;
+  const x = (320 - width) / 2, y = 44 + (122 - height) / 2;
+  const mid = y + height / 2;
+  const residency = p.residency_regime || "unknown";
+  const svg = svgEl("svg", {
+    viewBox: "0 0 320 176",
+    role: "img",
+    "aria-label": `Conceptual output-stationary array for ${p.rows} rows by ${p.cols} columns with ${fmt(p.scratch_bytes)} byte scratchpad. Not RTL. Activations enter from the left, weights enter from the scratchpad above, and outputs leave to the right.`,
+  });
+  const arrowA = svgEl("marker", { id: "flow-arrow", markerWidth: 7, markerHeight: 7, refX: 6, refY: 3, orient: "auto" });
+  arrowA.append(svgEl("path", { d: "M1 1 L6 3 L1 5", class: "flow" }));
+  const arrowW = svgEl("marker", { id: "flow-arrow-w", markerWidth: 7, markerHeight: 7, refX: 6, refY: 3, orient: "auto" });
+  arrowW.append(svgEl("path", { d: "M1 1 L6 3 L1 5", class: "flow-w" }));
+  const defs = svgEl("defs");
+  defs.append(arrowA, arrowW);
+  svg.append(defs);
+  svg.append(
+    svgEl("rect", { x: 64, y: 4, width: 192, height: 22, rx: 4, class: "sram-box" }),
+    svgEl("text", { x: 160, y: 18, "text-anchor": "middle", class: "sram-label" }, `Scratchpad ${fmt(p.scratch_bytes)} B · ${residency}`),
+    svgEl("text", { x: 4, y: mid - 9 }, "Activations"),
+    svgEl("text", { x: 316, y: mid - 9, "text-anchor": "end" }, "Outputs"),
+    svgEl("rect", { x: x - 4, y: y - 4, width: width + 8, height: height + 8, rx: 3, class: "pe-frame" }),
+  );
+  svg.append(svgEl("line", { x1: 160, x2: 160, y1: 26, y2: y - 6, class: "flow-w", "marker-end": "url(#flow-arrow-w)" }));
+  for (const attrs of [
+    { x1: 4, x2: x - 6, y1: mid, y2: mid },
+    { x1: x + width + 6, x2: 316, y1: mid, y2: mid },
+  ]) svg.append(svgEl("line", { ...attrs, class: "flow", "marker-end": "url(#flow-arrow)" }));
+  const cells = [];
+  for (let row = 0; row < p.rows; row += 1) {
+    for (let col = 0; col < p.cols; col += 1) {
+      const rect = svgEl("rect", {
+        x: x + col * cell,
+        y: y + row * cell,
+        width: cell * 0.76,
+        height: cell * 0.76,
+        rx: Math.max(1, cell / 7),
+        class: "cell",
+        "data-diag": row + col,
+      });
+      cells.push(rect);
+      svg.append(rect);
+    }
+  }
+  const head = el("div", { class: "array-head" });
+  head.append(el("span", { class: "array-title" }, `${p.rows}x${p.cols} · ${p.rows * p.cols} PEs`));
+  const controls = el("div", { class: "array-controls" });
+  controls.append(el("span", { class: "array-tag" }, "Not RTL"));
+  if (!prefersReducedMotion() && typeof setInterval === "function") {
+    let step = -1;
+    const maxDiag = p.rows + p.cols;
+    const playBtn = el("button", { type: "button", id: "arrayPlay", class: "btn array-play", "aria-pressed": "false" }, "Play flow");
+    const paintWave = (activeStep) => {
+      for (const rect of cells) {
+        const d = Number(rect.getAttribute("data-diag"));
+        rect.setAttribute("class", d === activeStep ? "cell wave" : d === activeStep - 1 ? "cell trail" : "cell");
+      }
+    };
+    playBtn.addEventListener("click", () => {
+      if (arrayFlowTimer !== null) {
+        stopArrayFlow();
+        paintWave(-2);
+        playBtn.textContent = "Play flow";
+        playBtn.setAttribute("aria-pressed", "false");
+        return;
+      }
+      playBtn.textContent = "Pause flow";
+      playBtn.setAttribute("aria-pressed", "true");
+      step = 0;
+      paintWave(step);
+      arrayFlowTimer = setInterval(() => {
+        if (document.hidden) {
+          stopArrayFlow();
+          playBtn.textContent = "Play flow";
+          playBtn.setAttribute("aria-pressed", "false");
+          return;
+        }
+        step = (step + 1) % (maxDiag + 1);
+        paintWave(step);
+      }, 210);
+    });
+    controls.append(playBtn);
+  }
+  head.append(controls);
+  const figure = el("figure", { class: "array-figure" });
+  figure.append(head, svg, el("figcaption", {}, "Conceptual output-stationary dataflow (not RTL). Each cell accumulates one output element per tile."));
+  return figure;
+}
+
 function drawDetail() {
   const p = state.report.points[state.selected], box = $("detail");
-  box.replaceChildren(el("h2", {}, `Selected: ${name(p)}`));
+  if ($("configSelect")) $("configSelect").value = String(state.selected);
+  const metrics = el("dl", { class: "config-metrics" });
+  for (const [label, value, unit, evidence] of [
+    ["Cycles", fmt(p.cycles), "cycles", "simulated"],
+    ["Area", fmt(p.area_au), "a.u.", "estimated"],
+    ["Energy", fmt(p.energy_pj), "pJ", "modeled"],
+  ]) {
+    const group = el("div");
+    const term = el("dt", {}, label);
+    term.append(el("br"), el("span", { class: `badge ${evidence}` }, evidence));
+    const dd = el("dd", {}, value);
+    dd.append(el("span", { class: "metric-unit" }, unit));
+    group.append(term, dd);
+    metrics.append(group);
+  }
   const rows = [
     ["Pareto front", p.on_front ? "yes" : "no"],
-    ["Model-driven front", p.on_model_front ? "yes" : "no"],
-    ["Cycles (simulated)", fmt(p.cycles)],
-    ["compute / load", `${fmt(p.compute_cycles)} / ${fmt(p.load_cycles)}`],
+    ["Model-driven front", state.report.model_driven.status === "ran" ? (p.on_model_front ? "yes" : "no") : "ranking unavailable"],
+    ["Compute / load cycles", `${fmt(p.compute_cycles)} / ${fmt(p.load_cycles)}`],
     ["Throughput (simulated)", `${fmt(p.throughput_per_kcycle, 1)} inf / 1k cyc`],
     ["Predicted cycles (modeled)", fmt(p.predicted_cycles, 1)],
-    ["Residual / rel. error", `${signed(p.cycle_residual ?? (p.predicted_cycles - p.cycles), 1)} cyc (${pct(p.cycle_relative_error ?? Math.abs(p.predicted_cycles - p.cycles) / p.cycles)})`],
-    ["Area (estimated)", `${fmt(p.area_au)} a.u.`],
-    ["Energy (modeled)", `${fmt(p.energy_pj)} pJ`],
+    ["Residual / relative error", `${signed(p.cycle_residual ?? (p.predicted_cycles - p.cycles), 1)} cyc (${pct(p.cycle_relative_error ?? Math.abs(p.predicted_cycles - p.cycles) / p.cycles)})`],
     ["MACs / cycle", `${fmt(p.macs_per_cycle, 2)} of ${p.peak_macs_per_cycle}`],
     ["DRAM / SRAM bytes", `${fmt(p.dram_bytes)} / ${fmt(p.sram_bytes)}`],
     ["Weight residency", p.residency_regime || "unknown"],
     ["Role in calibration", p.in_training ? "training" : "held out"],
   ];
-  const dl = el("dl");
+  const dl = el("dl", { class: "detail-list" });
   for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
-  box.append(dl);
+  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p), metrics, dl);
 }
 
 function visibleRows() {
@@ -522,6 +688,7 @@ function resetFilters() {
   if ($("filter")) $("filter").value = "";
   drawTable();
   syncHash();
+  $("filter")?.focus();
   announce("Filters cleared.");
 }
 
@@ -529,20 +696,27 @@ function drawTable() {
   const table = $("table"), rows = visibleRows();
   syncFilterReset();
   const head = el("tr");
-  for (const [key, label, ev] of COLUMNS) {
-    const th = el("th", { scope: "col", tabindex: "0" });
-    th.append(label);
-    if (ev) th.append(el("br"), el("span", { class: "unit" }, ev));
-    if (state.sort[0] === key) th.setAttribute("aria-sort", state.sort[1] > 0 ? "ascending" : "descending");
+  for (const [column, [key, label, ev]] of COLUMNS.entries()) {
+    const th = el("th", { scope: "col" });
+    const button = el("button", { type: "button", class: "sort-button" });
+    const title = el("span", { class: "sort-label" }, label);
+    if (state.sort[0] === key) {
+      th.setAttribute("aria-sort", state.sort[1] > 0 ? "ascending" : "descending");
+      title.append(el("span", { class: "sort-ind", "aria-hidden": "true" }, state.sort[1] > 0 ? "\u2191" : "\u2193"));
+    }
+    button.append(title);
+    if (ev) button.append(el("span", { class: "unit" }, ev));
+    th.append(button);
     const act = () => {
       state.sort = [key, state.sort[0] === key ? -state.sort[1] : 1];
       drawTable();
+      table.querySelectorAll("th")[column]?.querySelector("button")?.focus();
       syncHash();
       announce(`Sorted by ${label} ${state.sort[1] > 0 ? "ascending" : "descending"}.`);
     };
     th.addEventListener("click", act);
     th.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
+      if (e.target === th && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         act();
       }
@@ -551,16 +725,23 @@ function drawTable() {
   }
   const body = el("tbody");
   const navOrder = rows.map(([, idx]) => idx);
+  const tabRow = navOrder.includes(state.selected) ? state.selected : navOrder[0];
   for (const [p, i] of rows) {
     const tr = el("tr", {
       class: `${p.on_front ? "front" : ""}${i === state.selected ? " sel" : ""}`,
-      tabindex: "0",
+      tabindex: i === tabRow ? "0" : "-1",
       "data-idx": i,
-      "aria-selected": i === state.selected ? "true" : "false",
+      "aria-current": i === state.selected ? "true" : "false",
     });
     const cells = [name(p), fmt(p.cycles), fmt(p.throughput_per_kcycle, 1), fmt(p.area_au), fmt(p.energy_pj), fmt(p.predicted_cycles), fmt(p.macs_per_cycle, 2), fmt(p.dram_bytes)];
-    cells.forEach((c) => tr.append(el("td", {}, c)));
-    tr.addEventListener("click", () => select(i));
+    cells.forEach((c, column) => {
+      const td = el("td", {}, c);
+      if (column === 0 && p.on_front) {
+        td.append(el("span", { class: "row-marker", "aria-label": "Pareto front" }, "+"));
+      }
+      tr.append(td);
+    });
+    tr.addEventListener("click", () => select(i, { focusTable: true }));
     tr.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -581,15 +762,17 @@ function drawTable() {
   thead.append(head);
   table.replaceChildren(thead, body);
   $("empty").hidden = rows.length > 0;
+  if ($("tableWrap")) $("tableWrap").hidden = rows.length === 0;
 }
 
 function drawAssumptions() {
   const a = state.report.assumptions, box = $("assumptions");
   const cal = state.report.calibration;
   box.replaceChildren(el("h2", {}, "Assumptions and evidence"));
-  box.append(el("p", {}, `Cycles come from a cycle-stepped Python simulator with a ${state.report.bytes_per_cycle} byte per cycle memory interface. Area is a linear estimate in arbitrary units; energy uses uncalibrated per-operation constants. ${a.evidence}.`));
+  box.append(el("p", {}, `Cycles come from a cycle-stepped Python simulator with a memory bus of ${state.report.bytes_per_cycle} B/cycle. Area is a linear estimate in arbitrary units; energy uses uncalibrated per-operation constants. ${a.evidence}.`));
   const consts = Object.entries(a).filter(([k]) => k !== "evidence").map(([k, v]) => `${k} = ${v}`).join(", ");
   box.append(el("p", {}, consts));
+  box.append(el("p", {}, "All results come from simulation or analytical models. Hardware measurements are unavailable."));
   const baselineText = cal.baseline_coarse
     ? ` Coarse v1 baseline held-out max error: ${pct(cal.baseline_coarse.held_out_max_error)} (${cal.baseline_coarse.gate}).`
     : "";
@@ -606,6 +789,22 @@ function select(i, options = null) {
   focusSelectedTarget(i, options);
   if (!options || options.sync !== false) syncHash();
   announce(`Selected ${name(state.report.points[i])}.`);
+}
+
+function observeCharts() {
+  if (typeof ResizeObserver === "undefined") return;
+  const charts = [["scatter", drawScatter], ["roofline", drawRoofline], ["calibration", drawCalibration]];
+  for (const [id, draw] of charts) {
+    const host = $(id);
+    let width = host.clientWidth;
+    new ResizeObserver(() => {
+      if (width === host.clientWidth) return;
+      width = host.clientWidth;
+      const focused = document.activeElement?.getAttribute("data-chart") === id;
+      draw();
+      if (focused) focusSelectedTarget(state.selected, { focusChart: id });
+    }).observe(host);
+  }
 }
 
 function init() {
@@ -633,6 +832,11 @@ function init() {
       drawScatter();
       syncHash();
     });
+  }
+  const configs = $("configSelect");
+  if (configs) {
+    configs.replaceChildren(...state.report.points.map((p, i) => el("option", { value: i }, name(p))));
+    configs.addEventListener("change", () => select(Number(configs.value)));
   }
   if ($("calImproved")) {
     $("calImproved").addEventListener("click", () => {
@@ -670,6 +874,7 @@ function init() {
   state.selected = state.report.points.reduce((a, p, i, arr) => (p.cycles < arr[a].cycles ? i : a), 0);
   applyUrlState(rawUrl, state.report.points);
   syncControlsFromState();
+  $("app").hidden = false;
   drawKpis();
   drawAssumptions();
   select(state.selected, { sync: false });
@@ -682,7 +887,7 @@ function init() {
     });
   }
   $("state").hidden = true;
-  $("app").hidden = false;
+  observeCharts();
 }
 
 if (typeof globalThis !== "undefined") {

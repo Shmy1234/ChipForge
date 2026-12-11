@@ -322,12 +322,14 @@ function bootDashboard(reportText, options = {}) {
   const ids = [
     "liveStatus",
     "themeToggle",
+    "workload",
     "state",
     "app",
     "kpis",
     "xaxis",
     "yaxis",
     "scatter",
+    "configSelect",
     "detail",
     "roofline",
     "calImproved",
@@ -340,6 +342,7 @@ function bootDashboard(reportText, options = {}) {
     "frontOnly",
     "filter",
     "clearFilters",
+    "tableWrap",
     "table",
     "empty",
     "resetEmpty",
@@ -390,7 +393,11 @@ function bootDashboard(reportText, options = {}) {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => storage.set(k, String(v)),
     },
-    matchMedia: () => ({ matches: Boolean(options.prefersLight) }),
+    matchMedia: (query) => ({
+      matches: String(query).includes("reduced-motion")
+        ? Boolean(options.prefersReducedMotion)
+        : Boolean(options.prefersLight),
+    }),
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
@@ -655,4 +662,30 @@ test("generated dashboard report.json and index.html satisfy schema parity and b
   assert.equal(elements.get("roofline").querySelectorAll("circle").length, 48);
   assert.equal(elements.get("calibration").querySelectorAll("circle").length, 48);
   assert.equal(elements.get("table").querySelector("tbody").children.length, 48);
+});
+
+test("inspector selector updates conceptual array diagram and respects reduced motion", () => {
+  const reportText = JSON.stringify(makeSampleReport());
+  const { elements, api } = bootDashboard(reportText);
+  const configSelect = elements.get("configSelect");
+  assert.equal(configSelect.value, "2");
+  assert.equal(elements.get("detail").querySelectorAll(".cell").length, 8 * 16);
+  assert.match(elements.get("detail").textContent, /Not RTL/);
+  assert.match(elements.get("detail").textContent, /Conceptual output-stationary dataflow \(not RTL\)/);
+
+  configSelect.value = "0";
+  configSelect.dispatch("change");
+  assert.equal(api.state.selected, 0);
+  assert.equal(elements.get("detail").querySelectorAll(".cell").length, 2 * 2);
+  assert.match(elements.get("detail").textContent, /2x2/);
+
+  const rm = bootDashboard(reportText, { prefersReducedMotion: true });
+  assert.equal(rm.elements.get("detail").querySelector(".array-play"), null);
+  assert.equal(rm.elements.get("detail").querySelectorAll(".cell").length, 8 * 16);
+});
+
+test("error state exposes alert role and recovery guidance", () => {
+  const { elements } = bootDashboard("{invalid");
+  assert.equal(elements.get("state").getAttribute("role"), "alert");
+  assert.match(elements.get("state").textContent, /Report unavailable/);
 });

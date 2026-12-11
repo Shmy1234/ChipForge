@@ -4,7 +4,7 @@ Explore INT8 systolic-array trade-offs: a seeded Python reference, a cycle-stepp
 
 **Status: research prototype.** The Python core and the static dashboard run locally with the standard library only. The C runtime, RTL checks and multi-fidelity search CLI are planned; the [base specification](docs/spec.md) awaits owner approval.
 
-![ChipForge desktop dashboard in dark theme showing KPI tiles, design-space scatter plot, selected configuration panel, roofline and calibration diagnostics](docs/images/dashboard-desktop-dark.png)
+![ChipForge desktop dashboard in dark theme showing KPI summary, configuration trade-offs scatter plot, linked configuration inspector with conceptual PE array diagram, and configuration table](docs/images/dashboard-desktop-dark.png)
 
 ## Problem
 
@@ -17,7 +17,7 @@ Choosing an inference accelerator means balancing latency, memory traffic, area 
 - Sweeps 48 configurations (rows and columns in `{2, 4, 8, 16}`, scratchpad `{128, 256, 512}` bytes), computing simulated cycles, estimated area and modeled energy for each.
 - Extracts the exhaustive Pareto front over cycles, area and energy, and plots a roofline of attained MACs per cycle against arithmetic intensity.
 - Fits a closed-form partial-tile and scratchpad-residency cost model on 12 configurations, evaluates residuals (`max`, `mean`, `P95`, `MAE`, `RMSE`, `R2`) and sensitivity breakdowns (by residency regime, scratchpad size, rows and columns) on the other 36, benchmarks against the coarse full-tile v1 baseline, and applies a 10% calibration gate before model-driven ranking.
-- Writes a self-contained `dashboard/index.html` (dark and light themes, desktop and 375px mobile layouts, selectable axes, calibration model toggle, keyboard navigation across all charts and table rows, and URL hash state persistence) plus `dashboard/report.json`.
+- Writes a self-contained `dashboard/index.html` (dark and light themes, desktop and 375px mobile layouts, selectable axes, linked configuration inspector with a conceptual output-stationary array diagram, calibration model toggle, keyboard navigation across all charts and table rows, and URL hash state persistence) plus `dashboard/report.json`.
 
 ## Quick start
 
@@ -41,7 +41,7 @@ The demo simulates the design space (about a second), rewrites `dashboard/`, and
 
 ## Dashboard views
 
-| Light theme (1280px desktop) | Mobile layout (375px) |
+| Light theme (1440px desktop) | Mobile layout (375px) |
 | --- | --- |
 | ![ChipForge desktop dashboard in light theme](docs/images/dashboard-desktop-light.png) | ![ChipForge mobile dashboard layout at 375px width](docs/images/dashboard-mobile.png) |
 

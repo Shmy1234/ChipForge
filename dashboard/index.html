@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ChipForge design-space explorer</title>
+<style>:root{--bg:#0b0f14;--panel:#121923;--panel2:#18212d;--line:#243040;--text:#e6edf3;--muted:#8b9aab;--accent:#2dd4bf;--warn:#f5b84b;--bad:#f87171;--dim:#5b6b7e;--sim:#7aa2f7;--est:#f5b84b;--mod:#c084fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--panel);padding:8px 12px;z-index:9}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;padding:28px clamp(16px,4vw,48px) 12px}
+h1{margin:0;font-size:28px;letter-spacing:.2px}h2{margin:0;font-size:16px}
+.sub{margin:4px 0 0;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{color:var(--muted);font-size:13px}
+.badge{font-size:12px;border:1px solid currentColor;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.badge.simulated{color:var(--sim)}.badge.estimated{color:var(--est)}.badge.modeled{color:var(--mod)}
+main{padding:8px clamp(16px,4vw,48px) 48px}
+.state{padding:32px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.state.error{color:var(--bad);border-color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .label{color:var(--muted);font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.kpi .value{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .detail{color:var(--muted);font-size:13px}
+.kpi.warn .value{color:var(--warn)}.kpi.ok .value{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.wide{grid-column:span 1}
+@media (min-width:1100px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))}.wide{grid-column:span 4}.grid>.card:nth-child(2){grid-column:span 2}.grid>.card:nth-child(n+3){grid-column:span 3}}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:13px}
+select,input[type=search]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit}
+.check{display:flex;gap:6px;align-items:center}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:14px}
+.chart .axis{stroke:var(--line)}.chart .grid-line{stroke:var(--line);stroke-opacity:.5}
+.dot{cursor:pointer;stroke:var(--bg);stroke-width:1}
+.dot:focus{outline:none;stroke:var(--text);stroke-width:2.5}
+.dot.sel{stroke:var(--text);stroke-width:2.5}
+.dot.front{fill:var(--accent)}.dot.rest{fill:var(--dim);fill-opacity:.75}
+.dot.train{fill:var(--sim)}.dot.held{fill:var(--warn)}
+.tip{position:fixed;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;z-index:5}
+#detail h2{margin-bottom:8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+dt{color:var(--muted);font-size:13px}dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+.gate{border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+.gate.refused{border:1px solid var(--warn);color:var(--warn)}.gate.pass{border:1px solid var(--accent);color:var(--accent)}
+.table-wrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:6px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:var(--panel2);cursor:pointer;color:var(--muted);font-weight:600}
+thead th[aria-sort]{color:var(--text)}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--panel2) 50%,transparent)}
+tbody tr.front td:first-child{border-left:3px solid var(--accent)}
+tbody tr:hover,tbody tr.sel{background:var(--panel2)}
+.unit{font-weight:400;opacity:.8}
+#assumptions p{margin:6px 0;color:var(--muted)}
+#assumptions code{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div>
+    <h1>ChipForge</h1>
+    <p class="sub">INT8 systolic-array design space: cycles, area and energy for one synthetic workload</p>
+  </div>
+  <div class="legend" aria-label="Evidence labels">
+    <span class="badge simulated">simulated</span>
+    <span class="badge estimated">estimated</span>
+    <span class="badge modeled">modeled</span>
+    <span class="note">No metric on this page is measured on silicon.</span>
+  </div>
+</header>
+<main id="main">
+  <div id="state" class="state" role="status">Loading report</div>
+  <div id="app" hidden>
+    <section class="kpis" id="kpis" aria-label="Summary"></section>
+    <section class="grid">
+      <article class="card wide">
+        <div class="card-head">
+          <h2>Design space</h2>
+          <div class="controls">
+            <label>X <select id="xaxis"></select></label>
+            <label>Y <select id="yaxis"></select></label>
+          </div>
+        </div>
+        <div id="scatter" class="chart"></div>
+        <p class="hint">Teal points are on the exhaustive Pareto front over simulated cycles, estimated area and modeled energy. Larger markers have more scratchpad. Select a point or press Enter on it.</p>
+      </article>
+      <aside class="card" id="detail" aria-live="polite"></aside>
+      <article class="card">
+        <div class="card-head"><h2>Roofline</h2><span class="badge modeled">modeled</span></div>
+        <div id="roofline" class="chart"></div>
+        <p class="hint">Attained MACs per cycle against arithmetic intensity (MACs per DRAM byte). The slanted line is the shared bandwidth roof; each dashed line is one array-size compute roof.</p>
+      </article>
+      <article class="card">
+        <div class="card-head"><h2>Cost-model calibration</h2><span class="badge modeled">modeled</span></div>
+        <div id="gate"></div>
+        <div id="calibration" class="chart"></div>
+        <p class="hint">Predicted against simulated cycles. Points on the diagonal are exact.</p>
+      </article>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>All configurations</h2>
+        <div class="controls">
+          <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
+          <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="table"></table></div>
+      <div id="empty" class="state" hidden>No configuration matches the filter.</div>
+    </section>
+    <section class="card" id="assumptions"></section>
+  </div>
+</main>
+<noscript><p class="state">This page needs JavaScript to draw the charts. The data is in report.json.</p></noscript>
+<script type="application/json" id="report">{"assumptions": {"area_control_au": 500.0, "area_per_pe_au": 100.0, "area_per_scratch_byte_au": 2.0, "dram_byte_pj": 20.0, "evidence": "area estimated, energy modeled, neither measured", "idle_pe_cycle_pj": 0.05, "mac_pj": 1.0, "sram_byte_pj": 0.5}, "budget": {"model_evaluations": 48, "simulator_runs": 48}, "bytes_per_cycle": 8, "calibration": {"alpha": 1.6814068185358733, "beta": -0.018261482545112173, "gate": "refused", "held_out_count": 36, "held_out_max_error": 0.3192223319250476, "held_out_mean_error": 0.11798349860320315, "limit": 0.1, "train_count": 12}, "evidence": {"area_au": "estimated", "cycles": "simulated", "energy_pj": "modeled", "predicted_cycles": "modeled", "predicted_energy_pj": "modeled", "roofline": "modeled", "throughput_per_kcycle": "simulated"}, "model_driven": {"reason": "held-out maximum relative cycle error exceeds the limit", "status": "refused"}, "points": [{"area_au": 1156.0, "attainable_macs_per_cycle": 4.0, "cols": 2, "compute_cycles": 1452, "cycles": 2076, "dram_bytes": 5264, "energy_pj": 112933.6, "in_training": false, "intensity_macs_per_byte": 0.9483282674772037, "load_cycles": 624, "macs": 4992, "macs_per_cycle": 2.4046242774566475, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 4.0, "predicted_cycles": 2430.0075354059377, "predicted_energy_pj": 113004.40150708119, "rows": 2, "scratch_bytes": 128, "sram_bytes": 4992, "throughput_per_kcycle": 3.8535645472061657}, {"area_au": 1412.0, "attainable_macs_per_cycle": 4.0, "cols": 2, "compute_cycles": 1452, "cycles": 1986, "dram_bytes": 4544, "energy_pj": 98515.6, "in_training": false, "intensity_macs_per_byte": 1.0985915492957747, "load_cycles": 534, "macs": 4992, "macs_per_cycle": 2.513595166163142, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 4.0, "predicted_cycles": 2430.0075354059377, "predicted_energy_pj": 113004.40150708119, "rows": 2, "scratch_bytes": 256, "sram_bytes": 4992, "throughput_per_kcycle": 4.028197381671702}, {"area_au": 1924.0, "attainable_macs_per_cycle": 4.0, "cols": 2, "compute_cycles": 1452, "cycles": 1842, "dram_bytes": 3392, "energy_pj": 75446.8, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 2.7100977198697067, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 4.0, "predicted_cycles": 2430.0075354059377, "predicted_energy_pj": 113004.40150708119, "rows": 2, "scratch_bytes": 512, "sram_bytes": 4992, "throughput_per_kcycle": 4.3431053203040175}, {"area_au": 1556.0, "attainable_macs_per_cycle": 8.0, "cols": 4, "compute_cycles": 852, "cycles": 1332, "dram_bytes": 4112, "energy_pj": 89435.2, "in_training": false, "intensity_macs_per_byte": 1.2140077821011672, "load_cycles": 480, "macs": 4992, "macs_per_cycle": 3.7477477477477477, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1423.3548221898275, "predicted_energy_pj": 93407.74192887593, "rows": 2, "scratch_bytes": 128, "sram_bytes": 3840, "throughput_per_kcycle": 6.006006006006006}, {"area_au": 1812.0, "attainable_macs_per_cycle": 8.0, "cols": 4, "compute_cycles": 852, "cycles": 1242, "dram_bytes": 3392, "energy_pj": 74999.2, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 4.019323671497585, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1423.3548221898275, "predicted_energy_pj": 93407.74192887593, "rows": 2, "scratch_bytes": 256, "sram_bytes": 3840, "throughput_per_kcycle": 6.4412238325281805}, {"area_au": 2324.0, "attainable_macs_per_cycle": 8.0, "cols": 4, "compute_cycles": 852, "cycles": 1098, "dram_bytes": 2240, "energy_pj": 51901.6, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 4.546448087431694, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1423.3548221898275, "predicted_energy_pj": 93407.74192887593, "rows": 2, "scratch_bytes": 512, "sram_bytes": 3840, "throughput_per_kcycle": 7.285974499089253}, {"area_au": 2356.0, "attainable_macs_per_cycle": 11.294117647058824, "cols": 8, "compute_cycles": 564, "cycles": 972, "dram_bytes": 3536, "energy_pj": 77872.0, "in_training": false, "intensity_macs_per_byte": 1.411764705882353, "load_cycles": 408, "macs": 4992, "macs_per_cycle": 5.135802469135802, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 939.5479340325787, "predicted_energy_pj": 89654.03834722606, "rows": 2, "scratch_bytes": 128, "sram_bytes": 3264, "throughput_per_kcycle": 8.23045267489712}, {"area_au": 2612.0, "attainable_macs_per_cycle": 14.181818181818182, "cols": 8, "compute_cycles": 564, "cycles": 882, "dram_bytes": 2816, "energy_pj": 63400.0, "in_training": false, "intensity_macs_per_byte": 1.7727272727272727, "load_cycles": 318, "macs": 4992, "macs_per_cycle": 5.659863945578231, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 939.5479340325787, "predicted_energy_pj": 89654.03834722606, "rows": 2, "scratch_bytes": 256, "sram_bytes": 3264, "throughput_per_kcycle": 9.070294784580499}, {"area_au": 3124.0, "attainable_macs_per_cycle": 16.0, "cols": 8, "compute_cycles": 564, "cycles": 738, "dram_bytes": 1664, "energy_pj": 40244.8, "in_training": false, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 6.764227642276423, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 939.5479340325787, "predicted_energy_pj": 89654.03834722606, "rows": 2, "scratch_bytes": 512, "sram_bytes": 3264, "throughput_per_kcycle": 10.840108401084011}, {"area_au": 3956.0, "attainable_macs_per_cycle": 12.417910447761194, "cols": 16, "compute_cycles": 428, "cycles": 796, "dram_bytes": 3216, "energy_pj": 71808.0, "in_training": false, "intensity_macs_per_byte": 1.5522388059701493, "load_cycles": 368, "macs": 4992, "macs_per_cycle": 6.271356783919598, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 710.4383311306173, "predicted_energy_pj": 93975.10132980898, "rows": 2, "scratch_bytes": 128, "sram_bytes": 2944, "throughput_per_kcycle": 10.050251256281408}, {"area_au": 4212.0, "attainable_macs_per_cycle": 16.0, "cols": 16, "compute_cycles": 428, "cycles": 706, "dram_bytes": 2496, "energy_pj": 57264.0, "in_training": true, "intensity_macs_per_byte": 2.0, "load_cycles": 278, "macs": 4992, "macs_per_cycle": 7.070821529745042, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 710.4383311306173, "predicted_energy_pj": 93975.10132980898, "rows": 2, "scratch_bytes": 256, "sram_bytes": 2944, "throughput_per_kcycle": 11.331444759206798}, {"area_au": 4724.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 428, "cycles": 562, "dram_bytes": 1344, "energy_pj": 33993.6, "in_training": true, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 8.882562277580071, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 710.4383311306173, "predicted_energy_pj": 93975.10132980898, "rows": 2, "scratch_bytes": 512, "sram_bytes": 2944, "throughput_per_kcycle": 14.234875444839858}, {"area_au": 1556.0, "attainable_macs_per_cycle": 8.0, "cols": 2, "compute_cycles": 794, "cycles": 1262, "dram_bytes": 4016, "energy_pj": 87439.2, "in_training": true, "intensity_macs_per_byte": 1.2430278884462151, "load_cycles": 468, "macs": 4992, "macs_per_cycle": 3.9556259904912836, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1326.4906400863708, "predicted_energy_pj": 87464.99625603454, "rows": 4, "scratch_bytes": 128, "sram_bytes": 3744, "throughput_per_kcycle": 6.3391442155309035}, {"area_au": 1812.0, "attainable_macs_per_cycle": 8.0, "cols": 2, "compute_cycles": 794, "cycles": 1232, "dram_bytes": 3776, "energy_pj": 82627.2, "in_training": false, "intensity_macs_per_byte": 1.3220338983050848, "load_cycles": 438, "macs": 4992, "macs_per_cycle": 4.0519480519480515, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1326.4906400863708, "predicted_energy_pj": 87464.99625603454, "rows": 4, "scratch_bytes": 256, "sram_bytes": 3744, "throughput_per_kcycle": 6.4935064935064934}, {"area_au": 2324.0, "attainable_macs_per_cycle": 8.0, "cols": 2, "compute_cycles": 794, "cycles": 1184, "dram_bytes": 3392, "energy_pj": 74928.0, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 4.216216216216216, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 8.0, "predicted_cycles": 1326.4906400863708, "predicted_energy_pj": 87464.99625603454, "rows": 4, "scratch_bytes": 512, "sram_bytes": 3744, "throughput_per_kcycle": 6.756756756756757}, {"area_au": 2356.0, "attainable_macs_per_cycle": 13.94413407821229, "cols": 4, "compute_cycles": 462, "cycles": 786, "dram_bytes": 2864, "energy_pj": 63947.2, "in_training": false, "intensity_macs_per_byte": 1.7430167597765363, "load_cycles": 324, "macs": 4992, "macs_per_cycle": 6.351145038167939, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 770.6740920284158, "predicted_energy_pj": 65902.93927362273, "rows": 4, "scratch_bytes": 128, "sram_bytes": 2592, "throughput_per_kcycle": 10.178117048346056}, {"area_au": 2612.0, "attainable_macs_per_cycle": 15.21951219512195, "cols": 4, "compute_cycles": 462, "cycles": 756, "dram_bytes": 2624, "energy_pj": 59123.2, "in_training": false, "intensity_macs_per_byte": 1.9024390243902438, "load_cycles": 294, "macs": 4992, "macs_per_cycle": 6.603174603174603, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 770.6740920284158, "predicted_energy_pj": 65902.93927362273, "rows": 4, "scratch_bytes": 256, "sram_bytes": 2592, "throughput_per_kcycle": 10.582010582010582}, {"area_au": 3124.0, "attainable_macs_per_cycle": 16.0, "cols": 4, "compute_cycles": 462, "cycles": 708, "dram_bytes": 2240, "energy_pj": 51404.8, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 7.0508474576271185, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 770.6740920284158, "predicted_energy_pj": 65902.93927362273, "rows": 4, "scratch_bytes": 512, "sram_bytes": 2592, "throughput_per_kcycle": 11.299435028248588}, {"area_au": 3956.0, "attainable_macs_per_cycle": 17.454545454545453, "cols": 8, "compute_cycles": 302, "cycles": 554, "dram_bytes": 2288, "energy_pj": 52396.8, "in_training": false, "intensity_macs_per_byte": 2.1818181818181817, "load_cycles": 252, "macs": 4992, "macs_per_cycle": 9.010830324909747, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 502.5255522248414, "predicted_energy_pj": 58218.44088355975, "rows": 4, "scratch_bytes": 128, "sram_bytes": 2016, "throughput_per_kcycle": 14.440433212996389}, {"area_au": 4212.0, "attainable_macs_per_cycle": 19.5, "cols": 8, "compute_cycles": 302, "cycles": 524, "dram_bytes": 2048, "energy_pj": 47548.8, "in_training": true, "intensity_macs_per_byte": 2.4375, "load_cycles": 222, "macs": 4992, "macs_per_cycle": 9.526717557251908, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 502.5255522248414, "predicted_energy_pj": 58218.44088355975, "rows": 4, "scratch_bytes": 256, "sram_bytes": 2016, "throughput_per_kcycle": 15.267175572519085}, {"area_au": 4724.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 302, "cycles": 476, "dram_bytes": 1664, "energy_pj": 39792.0, "in_training": true, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 10.487394957983193, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 502.5255522248414, "predicted_energy_pj": 58218.44088355975, "rows": 4, "scratch_bytes": 512, "sram_bytes": 2016, "throughput_per_kcycle": 16.80672268907563}, {"area_au": 7156.0, "attainable_macs_per_cycle": 20.29268292682927, "cols": 16, "compute_cycles": 226, "cycles": 438, "dram_bytes": 1968, "energy_pj": 46352.0, "in_training": false, "intensity_macs_per_byte": 2.5365853658536586, "load_cycles": 212, "macs": 4992, "macs_per_cycle": 11.397260273972602, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 374.88472587647595, "predicted_energy_pj": 57302.03112280472, "rows": 4, "scratch_bytes": 128, "sram_bytes": 1696, "throughput_per_kcycle": 18.264840182648403}, {"area_au": 7412.0, "attainable_macs_per_cycle": 23.11111111111111, "cols": 16, "compute_cycles": 226, "cycles": 408, "dram_bytes": 1728, "energy_pj": 41456.0, "in_training": false, "intensity_macs_per_byte": 2.888888888888889, "load_cycles": 182, "macs": 4992, "macs_per_cycle": 12.235294117647058, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 374.88472587647595, "predicted_energy_pj": 57302.03112280472, "rows": 4, "scratch_bytes": 256, "sram_bytes": 1696, "throughput_per_kcycle": 19.607843137254903}, {"area_au": 7924.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 226, "cycles": 360, "dram_bytes": 1344, "energy_pj": 33622.4, "in_training": true, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 13.866666666666667, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 374.88472587647595, "predicted_energy_pj": 57302.03112280472, "rows": 4, "scratch_bytes": 512, "sram_bytes": 1696, "throughput_per_kcycle": 22.22222222222222}, {"area_au": 2356.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 465, "cycles": 855, "dram_bytes": 3392, "energy_pj": 74826.4, "in_training": true, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.838596491228071, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 774.7321924265874, "predicted_energy_pj": 74762.18575394127, "rows": 8, "scratch_bytes": 128, "sram_bytes": 3120, "throughput_per_kcycle": 9.35672514619883}, {"area_au": 2612.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 465, "cycles": 855, "dram_bytes": 3392, "energy_pj": 74826.4, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.838596491228071, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 774.7321924265874, "predicted_energy_pj": 74762.18575394127, "rows": 8, "scratch_bytes": 256, "sram_bytes": 3120, "throughput_per_kcycle": 9.35672514619883}, {"area_au": 3124.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 465, "cycles": 855, "dram_bytes": 3392, "energy_pj": 74826.4, "in_training": true, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.838596491228071, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 16.0, "predicted_cycles": 774.7321924265874, "predicted_energy_pj": 74762.18575394127, "rows": 8, "scratch_bytes": 512, "sram_bytes": 3120, "throughput_per_kcycle": 9.35672514619883}, {"area_au": 3956.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 267, "cycles": 513, "dram_bytes": 2240, "energy_pj": 51347.2, "in_training": true, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 9.730994152046783, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 444.3337269477099, "predicted_energy_pj": 52221.33396311633, "rows": 8, "scratch_bytes": 128, "sram_bytes": 1968, "throughput_per_kcycle": 15.594541910331383}, {"area_au": 4212.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 267, "cycles": 513, "dram_bytes": 2240, "energy_pj": 51347.2, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 9.730994152046783, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 444.3337269477099, "predicted_energy_pj": 52221.33396311633, "rows": 8, "scratch_bytes": 256, "sram_bytes": 1968, "throughput_per_kcycle": 15.594541910331383}, {"area_au": 4724.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 267, "cycles": 513, "dram_bytes": 2240, "energy_pj": 51347.2, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 9.730994152046783, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 444.3337269477099, "predicted_energy_pj": 52221.33396311633, "rows": 8, "scratch_bytes": 512, "sram_bytes": 1968, "throughput_per_kcycle": 15.594541910331383}, {"area_au": 7156.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 171, "cycles": 345, "dram_bytes": 1664, "energy_pj": 39822.4, "in_training": false, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 14.469565217391304, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 284.0143613209728, "predicted_energy_pj": 42579.24595622711, "rows": 8, "scratch_bytes": 128, "sram_bytes": 1392, "throughput_per_kcycle": 23.18840579710145}, {"area_au": 7412.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 171, "cycles": 345, "dram_bytes": 1664, "energy_pj": 39822.4, "in_training": true, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 14.469565217391304, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 284.0143613209728, "predicted_energy_pj": 42579.24595622711, "rows": 8, "scratch_bytes": 256, "sram_bytes": 1392, "throughput_per_kcycle": 23.18840579710145}, {"area_au": 7924.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 171, "cycles": 345, "dram_bytes": 1664, "energy_pj": 39822.4, "in_training": true, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 14.469565217391304, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 284.0143613209728, "predicted_energy_pj": 42579.24595622711, "rows": 8, "scratch_bytes": 512, "sram_bytes": 1392, "throughput_per_kcycle": 23.18840579710145}, {"area_au": 13556.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 125, "cycles": 259, "dram_bytes": 1344, "energy_pj": 33816.0, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 19.274131274131275, "on_front": true, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 207.1079232494053, "predicted_energy_pj": 39059.89070879619, "rows": 8, "scratch_bytes": 128, "sram_bytes": 1072, "throughput_per_kcycle": 30.888030888030887}, {"area_au": 13812.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 125, "cycles": 259, "dram_bytes": 1344, "energy_pj": 33816.0, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 19.274131274131275, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 207.1079232494053, "predicted_energy_pj": 39059.89070879619, "rows": 8, "scratch_bytes": 256, "sram_bytes": 1072, "throughput_per_kcycle": 30.888030888030887}, {"area_au": 14324.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 125, "cycles": 259, "dram_bytes": 1344, "energy_pj": 33816.0, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 19.274131274131275, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 207.1079232494053, "predicted_energy_pj": 39059.89070879619, "rows": 8, "scratch_bytes": 512, "sram_bytes": 1072, "throughput_per_kcycle": 30.888030888030887}, {"area_au": 3956.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 601, "cycles": 991, "dram_bytes": 3392, "energy_pj": 75728.0, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.037336024217962, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 997.705937193391, "predicted_energy_pj": 126906.72949950943, "rows": 16, "scratch_bytes": 128, "sram_bytes": 3120, "throughput_per_kcycle": 8.072653884964682}, {"area_au": 4212.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 601, "cycles": 991, "dram_bytes": 3392, "energy_pj": 75728.0, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.037336024217962, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 997.705937193391, "predicted_energy_pj": 126906.72949950943, "rows": 16, "scratch_bytes": 256, "sram_bytes": 3120, "throughput_per_kcycle": 8.072653884964682}, {"area_au": 4724.0, "attainable_macs_per_cycle": 11.773584905660377, "cols": 2, "compute_cycles": 601, "cycles": 991, "dram_bytes": 3392, "energy_pj": 75728.0, "in_training": false, "intensity_macs_per_byte": 1.471698113207547, "load_cycles": 390, "macs": 4992, "macs_per_cycle": 5.037336024217962, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 32.0, "predicted_cycles": 997.705937193391, "predicted_energy_pj": 126906.72949950943, "rows": 16, "scratch_bytes": 512, "sram_bytes": 3120, "throughput_per_kcycle": 8.072653884964682}, {"area_au": 7156.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 339, "cycles": 585, "dram_bytes": 2240, "energy_pj": 52398.4, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 8.533333333333333, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 562.327088814714, "predicted_energy_pj": 80861.84668420709, "rows": 16, "scratch_bytes": 128, "sram_bytes": 1968, "throughput_per_kcycle": 13.675213675213675}, {"area_au": 7412.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 339, "cycles": 585, "dram_bytes": 2240, "energy_pj": 52398.4, "in_training": true, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 8.533333333333333, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 562.327088814714, "predicted_energy_pj": 80861.84668420709, "rows": 16, "scratch_bytes": 256, "sram_bytes": 1968, "throughput_per_kcycle": 13.675213675213675}, {"area_au": 7924.0, "attainable_macs_per_cycle": 17.82857142857143, "cols": 4, "compute_cycles": 339, "cycles": 585, "dram_bytes": 2240, "energy_pj": 52398.4, "in_training": false, "intensity_macs_per_byte": 2.2285714285714286, "load_cycles": 246, "macs": 4992, "macs_per_cycle": 8.533333333333333, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 64.0, "predicted_cycles": 562.327088814714, "predicted_energy_pj": 80861.84668420709, "rows": 16, "scratch_bytes": 512, "sram_bytes": 1968, "throughput_per_kcycle": 13.675213675213675}, {"area_au": 13556.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 211, "cycles": 385, "dram_bytes": 1664, "energy_pj": 41182.4, "in_training": false, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 12.966233766233767, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 349.51753173807697, "predicted_energy_pj": 59651.31220312369, "rows": 16, "scratch_bytes": 128, "sram_bytes": 1392, "throughput_per_kcycle": 20.77922077922078}, {"area_au": 13812.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 211, "cycles": 385, "dram_bytes": 1664, "energy_pj": 41182.4, "in_training": false, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 12.966233766233767, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 349.51753173807697, "predicted_energy_pj": 59651.31220312369, "rows": 16, "scratch_bytes": 256, "sram_bytes": 1392, "throughput_per_kcycle": 20.77922077922078}, {"area_au": 14324.0, "attainable_macs_per_cycle": 24.0, "cols": 8, "compute_cycles": 211, "cycles": 385, "dram_bytes": 1664, "energy_pj": 41182.4, "in_training": false, "intensity_macs_per_byte": 3.0, "load_cycles": 174, "macs": 4992, "macs_per_cycle": 12.966233766233767, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 128.0, "predicted_cycles": 349.51753173807697, "predicted_energy_pj": 59651.31220312369, "rows": 16, "scratch_bytes": 512, "sram_bytes": 1392, "throughput_per_kcycle": 20.77922077922078}, {"area_au": 26356.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 149, "cycles": 283, "dram_bytes": 1344, "energy_pj": 35780.8, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 17.63957597173145, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 256.0, "predicted_cycles": 246.43904387173998, "predicted_energy_pj": 50072.819761558276, "rows": 16, "scratch_bytes": 128, "sram_bytes": 1072, "throughput_per_kcycle": 28.268551236749115}, {"area_au": 26612.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 149, "cycles": 283, "dram_bytes": 1344, "energy_pj": 35780.8, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 17.63957597173145, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 256.0, "predicted_cycles": 246.43904387173998, "predicted_energy_pj": 50072.819761558276, "rows": 16, "scratch_bytes": 256, "sram_bytes": 1072, "throughput_per_kcycle": 28.268551236749115}, {"area_au": 27124.0, "attainable_macs_per_cycle": 29.714285714285715, "cols": 16, "compute_cycles": 149, "cycles": 283, "dram_bytes": 1344, "energy_pj": 35780.8, "in_training": false, "intensity_macs_per_byte": 3.7142857142857144, "load_cycles": 134, "macs": 4992, "macs_per_cycle": 17.63957597173145, "on_front": false, "on_model_front": false, "peak_macs_per_cycle": 256.0, "predicted_cycles": 246.43904387173998, "predicted_energy_pj": 50072.819761558276, "rows": 16, "scratch_bytes": 512, "sram_bytes": 1072, "throughput_per_kcycle": 28.268551236749115}], "seed": 1234, "version": 1, "workload": {"batch": 8, "dims": [16, 24, 10], "kind": "synthetic"}}</script>
+<script>"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const AXES = {
+  cycles: { label: "Cycles", unit: "cycles", evidence: "simulated", log: false },
+  area_au: { label: "Area", unit: "a.u.", evidence: "estimated", log: false },
+  energy_pj: { label: "Energy", unit: "pJ", evidence: "modeled", log: false },
+  throughput_per_kcycle: { label: "Throughput", unit: "inferences / 1k cycles", evidence: "simulated", log: false },
+};
+const COLUMNS = [
+  ["name", "Config", ""],
+  ["cycles", "Cycles", "simulated"],
+  ["throughput_per_kcycle", "Inf / 1k cyc", "simulated"],
+  ["area_au", "Area a.u.", "estimated"],
+  ["energy_pj", "Energy pJ", "modeled"],
+  ["predicted_cycles", "Pred. cycles", "modeled"],
+  ["macs_per_cycle", "MACs / cycle", "simulated"],
+  ["dram_bytes", "DRAM bytes", "simulated"],
+];
+const state = { report: null, selected: 0, sort: ["cycles", 1], frontOnly: false, filter: "", x: "area_au", y: "cycles" };
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, text) => {
+  const node = document.createElementNS(tag === "svg" || attrs.svg ? NS : "http://www.w3.org/1999/xhtml", tag);
+  for (const [k, v] of Object.entries(attrs)) if (k !== "svg") node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const svgEl = (tag, attrs = {}, text) => el(tag, { ...attrs, svg: 1 }, text);
+const fmt = (v, d = 0) => Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const pct = (v) => `${(v * 100).toFixed(1)}%`;
+const name = (p) => `${p.rows}x${p.cols} / ${p.scratch_bytes} B`;
+
+function showError(message) {
+  const s = $("state");
+  s.textContent = message;
+  s.className = "state error";
+  s.hidden = false;
+  $("app").hidden = true;
+}
+
+function load() {
+  try {
+    const report = JSON.parse($("report").textContent);
+    if (!report.points || report.points.length === 0) throw new Error("The report contains no configurations.");
+    return report;
+  } catch (e) {
+    showError(`Could not read the report: ${e.message}`);
+    return null;
+  }
+}
+
+function scale(domain, range, log) {
+  const f = log ? Math.log10 : (v) => v;
+  const [d0, d1] = domain.map(f);
+  const span = d1 - d0 || 1;
+  return (v) => range[0] + ((f(v) - d0) / span) * (range[1] - range[0]);
+}
+
+function niceTicks(lo, hi, count = 5) {
+  const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / count || 1)));
+  const err = ((hi - lo) / count) / step;
+  const mult = err >= 7 ? 10 : err >= 3 ? 5 : err >= 1.5 ? 2 : 1;
+  const s = step * mult;
+  const out = [];
+  for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(v);
+  return out;
+}
+
+function logTicks(lo, hi) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+    for (const m of [1, 2, 5]) if (m * 10 ** e >= lo && m * 10 ** e <= hi) out.push(m * 10 ** e);
+  }
+  return out;
+}
+
+function frame(host, w, h, m, xs, ys, xlabel, ylabel, xticks, yticks) {
+  host.replaceChildren();
+  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${ylabel} against ${xlabel}` });
+  for (const t of xticks) {
+    const x = xs(t);
+    svg.append(svgEl("line", { x1: x, x2: x, y1: m.t, y2: h - m.b, class: "grid-line" }));
+    svg.append(svgEl("text", { x, y: h - m.b + 16, "text-anchor": "middle" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
+  }
+  for (const t of yticks) {
+    const y = ys(t);
+    svg.append(svgEl("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, class: "grid-line" }));
+    svg.append(svgEl("text", { x: m.l - 6, y: y + 4, "text-anchor": "end" }, fmt(t, t < 10 && t % 1 ? 1 : 0)));
+  }
+  svg.append(svgEl("line", { x1: m.l, x2: w - m.r, y1: h - m.b, y2: h - m.b, class: "axis" }));
+  svg.append(svgEl("line", { x1: m.l, x2: m.l, y1: m.t, y2: h - m.b, class: "axis" }));
+  svg.append(svgEl("text", { x: (m.l + w - m.r) / 2, y: h - 6, "text-anchor": "middle" }, xlabel));
+  svg.append(svgEl("text", { x: 12, y: (m.t + h - m.b) / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${(m.t + h - m.b) / 2})` }, ylabel));
+  host.append(svg);
+  return svg;
+}
+
+const tip = el("div", { class: "tip", hidden: "" });
+document.body.append(tip);
+function showTip(event, text) {
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = `${Math.min(event.clientX + 12, window.innerWidth - 220)}px`;
+  tip.style.top = `${event.clientY + 12}px`;
+}
+const hideTip = () => { tip.hidden = true; };
+
+function dot(svg, p, i, cx, cy, r, cls) {
+  const d = svgEl("circle", { cx, cy, r, class: `dot ${cls}${i === state.selected ? " sel" : ""}`, tabindex: "0", role: "button", "aria-label": name(p) });
+  d.addEventListener("click", () => select(i));
+  d.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(i); } });
+  d.addEventListener("mousemove", (e) => showTip(e, name(p)));
+  d.addEventListener("mouseleave", hideTip);
+  svg.append(d);
+}
+
+const radius = (p, all) => 4 + (2 * Math.log2(p.scratch_bytes / Math.min(...all.map((q) => q.scratch_bytes))));
+
+function drawScatter() {
+  const pts = state.report.points, ax = AXES[state.x], ay = AXES[state.y];
+  const w = 640, h = 380, m = { l: 64, r: 16, t: 12, b: 40 };
+  const ext = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
+  const pad = (e) => [Math.max(0, e[0] - (e[1] - e[0]) * 0.05), e[1] + (e[1] - e[0]) * 0.05];
+  const [x0, x1] = pad(ext(state.x)), [y0, y1] = pad(ext(state.y));
+  const xs = scale([x0, x1], [m.l, w - m.r]), ys = scale([y0, y1], [h - m.b, m.t]);
+  const svg = frame($("scatter"), w, h, m, xs, ys, `${ax.label} (${ax.unit}, ${ax.evidence})`, `${ay.label} (${ay.unit}, ${ay.evidence})`, niceTicks(x0, x1), niceTicks(y0, y1));
+  const order = pts.map((p, i) => i).sort((a, b) => pts[a].on_front - pts[b].on_front);
+  for (const i of order) dot(svg, pts[i], i, xs(pts[i][state.x]), ys(pts[i][state.y]), radius(pts[i], pts), pts[i].on_front ? "front" : "rest");
+}
+
+function drawRoofline() {
+  const { points: pts, bytes_per_cycle: bw } = state.report;
+  const w = 560, h = 340, m = { l: 56, r: 16, t: 12, b: 40 };
+  const xmin = Math.min(...pts.map((p) => p.intensity_macs_per_byte)) / 1.5;
+  const xmax = Math.max(...pts.map((p) => p.intensity_macs_per_byte)) * 1.5;
+  const peaks = [...new Set(pts.map((p) => p.peak_macs_per_cycle))].sort((a, b) => a - b);
+  const ymin = Math.min(...pts.map((p) => p.macs_per_cycle)) / 1.5, ymax = peaks[peaks.length - 1] * 1.3;
+  const xs = scale([xmin, xmax], [m.l, w - m.r], true), ys = scale([ymin, ymax], [h - m.b, m.t], true);
+  const svg = frame($("roofline"), w, h, m, xs, ys, "Arithmetic intensity (MACs / DRAM byte, modeled)", "MACs per cycle (simulated)", logTicks(xmin, xmax), logTicks(ymin, ymax));
+  const clipY = (v) => Math.max(m.t, Math.min(h - m.b, v));
+  for (const peak of peaks) {
+    svg.append(svgEl("line", { x1: xs(Math.max(xmin, peak / bw)), x2: w - m.r, y1: ys(peak), y2: ys(peak), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
+    svg.append(svgEl("text", { x: w - m.r - 2, y: ys(peak) - 3, "text-anchor": "end" }, `${peak} PEs`));
+  }
+  svg.append(svgEl("line", { x1: xs(xmin), y1: clipY(ys(bw * xmin)), x2: xs(peaks[peaks.length - 1] / bw), y2: ys(peaks[peaks.length - 1]), stroke: "var(--mod)", "stroke-width": 2 }));
+  pts.forEach((p, i) => dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4, p.on_front ? "front" : "rest"));
+}
+
+function drawCalibration() {
+  const { points: pts, calibration: c } = state.report;
+  const gate = $("gate");
+  gate.replaceChildren();
+  const refused = c.gate === "refused";
+  const text = refused
+    ? `Model-driven search refused: held-out maximum error ${pct(c.held_out_max_error)} exceeds the ${pct(c.limit)} limit (mean ${pct(c.held_out_mean_error)}, ${c.held_out_count} held-out, ${c.train_count} training configurations). Exhaustive simulation is the reference.`
+    : `Gate passed: held-out maximum error ${pct(c.held_out_max_error)} within the ${pct(c.limit)} limit. The model ranked the space with ${state.report.budget.model_evaluations} evaluations.`;
+  gate.append(el("div", { class: `gate ${refused ? "refused" : "pass"}`, role: "status" }, text));
+  const w = 560, h = 300, m = { l: 64, r: 16, t: 12, b: 40 };
+  const all = pts.flatMap((p) => [p.cycles, p.predicted_cycles]);
+  const lo = Math.max(1, Math.min(...all) / 1.2), hi = Math.max(...all) * 1.2;
+  const xs = scale([lo, hi], [m.l, w - m.r], true), ys = scale([lo, hi], [h - m.b, m.t], true);
+  const svg = frame($("calibration"), w, h, m, xs, ys, "Simulated cycles", "Predicted cycles (modeled)", logTicks(lo, hi), logTicks(lo, hi));
+  svg.append(svgEl("line", { x1: xs(lo), y1: ys(lo), x2: xs(hi), y2: ys(hi), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
+  pts.forEach((p, i) => dot(svg, p, i, xs(p.cycles), ys(Math.max(lo, p.predicted_cycles)), 4, p.in_training ? "train" : "held"));
+  const key = el("p", { class: "hint" });
+  key.append(el("span", { style: "color:var(--sim)" }, "Blue: training. "), el("span", { style: "color:var(--warn)" }, "Amber: held out."));
+  $("calibration").append(key);
+}
+
+function drawKpis() {
+  const r = state.report, pts = r.points;
+  const best = pts.reduce((a, b) => (b.throughput_per_kcycle > a.throughput_per_kcycle ? b : a));
+  const small = pts.reduce((a, b) => (b.area_au < a.area_au ? b : a));
+  const cal = r.calibration;
+  const tiles = [
+    ["Configurations simulated", fmt(r.budget.simulator_runs), `${r.workload.dims.join(" > ")} MLP, batch ${r.workload.batch}, seed ${r.seed}`, "simulated", ""],
+    ["On the Pareto front", fmt(pts.filter((p) => p.on_front).length), "cycles, area and energy, all minimized", "simulated", "ok"],
+    ["Peak throughput", fmt(best.throughput_per_kcycle, 1), `inferences / 1k cycles at ${name(best)}`, "simulated", ""],
+    ["Smallest area", fmt(small.area_au), `a.u. at ${name(small)}`, "estimated", ""],
+    ["Calibration gate", cal.gate === "pass" ? "Pass" : "Refused", `held-out max error ${pct(cal.held_out_max_error)} vs ${pct(cal.limit)} limit`, "modeled", cal.gate === "pass" ? "ok" : "warn"],
+  ];
+  $("kpis").replaceChildren(...tiles.map(([label, value, detail, ev, tone]) => {
+    const k = el("div", { class: `kpi ${tone}` });
+    const head = el("div", { class: "label" });
+    head.append(el("span", {}, label), el("span", { class: `badge ${ev}` }, ev));
+    k.append(head, el("div", { class: "value" }, value), el("div", { class: "detail" }, detail));
+    return k;
+  }));
+}
+
+function drawDetail() {
+  const p = state.report.points[state.selected], box = $("detail");
+  box.replaceChildren(el("h2", {}, `Selected: ${name(p)}`));
+  const rows = [
+    ["Pareto front", p.on_front ? "yes" : "no"],
+    ["Cycles (simulated)", fmt(p.cycles)],
+    ["compute / load", `${fmt(p.compute_cycles)} / ${fmt(p.load_cycles)}`],
+    ["Throughput (simulated)", `${fmt(p.throughput_per_kcycle, 1)} inf / 1k cyc`],
+    ["Predicted cycles (modeled)", fmt(p.predicted_cycles)],
+    ["Area (estimated)", `${fmt(p.area_au)} a.u.`],
+    ["Energy (modeled)", `${fmt(p.energy_pj)} pJ`],
+    ["MACs / cycle", `${fmt(p.macs_per_cycle, 2)} of ${p.peak_macs_per_cycle}`],
+    ["DRAM / SRAM bytes", `${fmt(p.dram_bytes)} / ${fmt(p.sram_bytes)}`],
+    ["Role in calibration", p.in_training ? "training" : "held out"],
+  ];
+  const dl = el("dl");
+  for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
+  box.append(dl);
+}
+
+function visibleRows() {
+  const f = state.filter.trim().toLowerCase();
+  const [key, dir] = state.sort;
+  const val = (p) => (key === "name" ? p.rows * 1e6 + p.cols * 1e3 + p.scratch_bytes / 1e3 : p[key]);
+  return state.report.points
+    .map((p, i) => [p, i])
+    .filter(([p]) => (!state.frontOnly || p.on_front) && (!f || name(p).toLowerCase().includes(f)))
+    .sort((a, b) => (val(a[0]) - val(b[0])) * dir);
+}
+
+function drawTable() {
+  const table = $("table"), rows = visibleRows();
+  const head = el("tr");
+  for (const [key, label, ev] of COLUMNS) {
+    const th = el("th", { scope: "col", tabindex: "0" });
+    th.append(label);
+    if (ev) th.append(el("br"), el("span", { class: "unit" }, ev));
+    if (state.sort[0] === key) th.setAttribute("aria-sort", state.sort[1] > 0 ? "ascending" : "descending");
+    const act = () => { state.sort = [key, state.sort[0] === key ? -state.sort[1] : 1]; drawTable(); };
+    th.addEventListener("click", act);
+    th.addEventListener("keydown", (e) => { if (e.key === "Enter") act(); });
+    head.append(th);
+  }
+  const body = el("tbody");
+  for (const [p, i] of rows) {
+    const tr = el("tr", { class: `${p.on_front ? "front" : ""}${i === state.selected ? " sel" : ""}` });
+    const cells = [name(p), fmt(p.cycles), fmt(p.throughput_per_kcycle, 1), fmt(p.area_au), fmt(p.energy_pj), fmt(p.predicted_cycles), fmt(p.macs_per_cycle, 2), fmt(p.dram_bytes)];
+    cells.forEach((c) => tr.append(el("td", {}, c)));
+    tr.addEventListener("click", () => select(i));
+    body.append(tr);
+  }
+  const thead = el("thead");
+  thead.append(head);
+  table.replaceChildren(thead, body);
+  $("empty").hidden = rows.length > 0;
+}
+
+function drawAssumptions() {
+  const a = state.report.assumptions, box = $("assumptions");
+  box.replaceChildren(el("h2", {}, "Assumptions and evidence"));
+  box.append(el("p", {}, `Cycles come from a cycle-stepped Python simulator with a ${state.report.bytes_per_cycle} byte per cycle memory interface. Area is a linear estimate in arbitrary units; energy uses uncalibrated per-operation constants. ${a.evidence}.`));
+  const consts = Object.entries(a).filter(([k]) => k !== "evidence").map(([k, v]) => `${k} = ${v}`).join(", ");
+  box.append(el("p", {}, consts));
+  box.append(el("p", {}, `The workload is synthetic and dense-only. Model-driven front coverage: ${state.report.model_driven.status === "ran" ? pct(state.report.model_driven.coverage_of_exhaustive_front) : "not computed because the gate refused"}.`));
+}
+
+function select(i) {
+  state.selected = i;
+  drawScatter();
+  drawRoofline();
+  drawCalibration();
+  drawDetail();
+  drawTable();
+}
+
+function init() {
+  state.report = load();
+  if (!state.report) return;
+  for (const id of ["xaxis", "yaxis"]) {
+    const sel = $(id);
+    for (const [k, v] of Object.entries(AXES)) sel.append(el("option", { value: k }, v.label));
+    sel.value = id === "xaxis" ? state.x : state.y;
+    sel.addEventListener("change", () => { state[id === "xaxis" ? "x" : "y"] = sel.value; drawScatter(); });
+  }
+  $("frontOnly").addEventListener("change", (e) => { state.frontOnly = e.target.checked; drawTable(); });
+  $("filter").addEventListener("input", (e) => { state.filter = e.target.value; drawTable(); });
+  state.selected = state.report.points.reduce((a, p, i, arr) => (p.cycles < arr[a].cycles ? i : a), 0);
+  drawKpis();
+  drawAssumptions();
+  select(state.selected);
+  $("state").hidden = true;
+  $("app").hidden = false;
+}
+
+init();
+</script>
+</body>
+</html>

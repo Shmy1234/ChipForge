@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ChipForge design-space explorer</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div>
+    <h1>ChipForge</h1>
+    <p class="sub">INT8 systolic-array design space: cycles, area and energy for one synthetic workload</p>
+  </div>
+  <div class="legend" aria-label="Evidence labels">
+    <span class="badge simulated">simulated</span>
+    <span class="badge estimated">estimated</span>
+    <span class="badge modeled">modeled</span>
+    <span class="note">No metric on this page is measured on silicon.</span>
+  </div>
+</header>
+<main id="main">
+  <div id="state" class="state" role="status">Loading report</div>
+  <div id="app" hidden>
+    <section class="kpis" id="kpis" aria-label="Summary"></section>
+    <section class="grid">
+      <article class="card wide">
+        <div class="card-head">
+          <h2>Design space</h2>
+          <div class="controls">
+            <label>X <select id="xaxis"></select></label>
+            <label>Y <select id="yaxis"></select></label>
+          </div>
+        </div>
+        <div id="scatter" class="chart"></div>
+        <p class="hint">Teal points are on the exhaustive Pareto front over simulated cycles, estimated area and modeled energy. Larger markers have more scratchpad. Select a point or press Enter on it.</p>
+      </article>
+      <aside class="card" id="detail" aria-live="polite"></aside>
+      <article class="card">
+        <div class="card-head"><h2>Roofline</h2><span class="badge modeled">modeled</span></div>
+        <div id="roofline" class="chart"></div>
+        <p class="hint">Attained MACs per cycle against arithmetic intensity (MACs per DRAM byte). The slanted line is the shared bandwidth roof; each dashed line is one array-size compute roof.</p>
+      </article>
+      <article class="card">
+        <div class="card-head"><h2>Cost-model calibration</h2><span class="badge modeled">modeled</span></div>
+        <div id="gate"></div>
+        <div id="calibration" class="chart"></div>
+        <p class="hint">Predicted against simulated cycles. Points on the diagonal are exact.</p>
+      </article>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>All configurations</h2>
+        <div class="controls">
+          <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
+          <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="table"></table></div>
+      <div id="empty" class="state" hidden>No configuration matches the filter.</div>
+    </section>
+    <section class="card" id="assumptions"></section>
+  </div>
+</main>
+<noscript><p class="state">This page needs JavaScript to draw the charts. The data is in report.json.</p></noscript>
+<script type="application/json" id="report">/*REPORT*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

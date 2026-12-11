@@ -1,15 +1,26 @@
+import math
+
 import pytest
 
 from chipforge.arraysim import ArrayConfig, simulate_network, tile_cycles
 from chipforge.costmodel import (
     Assumptions,
+    CostModel,
     Features,
     analytic_features,
+    build_residuals,
+    coarse_analytic_features,
     describe_assumptions,
     estimate_area,
     fit_cost_model,
+    group_sensitivity,
     model_energy_pj,
+    percentile,
+    predicted_energy_pj,
+    r2_score,
     relative_errors,
+    residency_regime,
+    summarize_residuals,
 )
 from chipforge.errors import CalibrationError
 from chipforge.fixture import DEFAULT_DIMS, build_fixture
@@ -85,3 +96,129 @@ def test_assumptions_are_described() -> None:
     described = describe_assumptions(Assumptions())
     assert described["evidence"] == "area estimated, energy modeled, neither measured"
     assert "mac_pj" in described
+
+
+def test_analytic_features_match_residency_and_partial_tiles() -> None:
+    fixture = build_fixture(make_rng(1234), DEFAULT_DIMS, 8)
+    assumptions = Assumptions()
+    configs = (
+        ArrayConfig(2, 2, 128),
+        ArrayConfig(4, 8, 256),
+        ArrayConfig(16, 16, 512),
+        ArrayConfig(8, 16, 256),
+    )
+    for config in configs:
+        feat = analytic_features(config, fixture.model, batch=8)
+        result = simulate_network(config, fixture.model, fixture.inputs)
+        assert feat.compute == result.compute_cycles
+        assert feat.load == pytest.approx(result.load_cycles)
+        assert feat.operand_bytes + feat.out_bytes == result.dram_bytes
+        assert feat.sram_bytes == result.sram_bytes
+        assert predicted_energy_pj(
+            config, feat, float(result.cycles), assumptions
+        ) == pytest.approx(model_energy_pj(config, result, assumptions))
+
+
+def test_residency_regime_classification() -> None:
+    fixture = build_fixture(make_rng(1), DEFAULT_DIMS, 8)
+    assert residency_regime(ArrayConfig(2, 2, 239), fixture.model) == "none"
+    assert residency_regime(ArrayConfig(2, 2, 240), fixture.model) == "partial"
+    assert residency_regime(ArrayConfig(2, 2, 383), fixture.model) == "partial"
+    assert residency_regime(ArrayConfig(2, 2, 384), fixture.model) == "all"
+
+
+def test_coarse_features_ignore_residency_and_overcount_partial_tiles() -> None:
+    fixture = build_fixture(make_rng(1), DEFAULT_DIMS, 8)
+    cfg_small = ArrayConfig(16, 16, 128)
+    cfg_large = ArrayConfig(16, 16, 512)
+    coarse_small = coarse_analytic_features(cfg_small, fixture.model, 8)
+    coarse_large = coarse_analytic_features(cfg_large, fixture.model, 8)
+    improved = analytic_features(cfg_large, fixture.model, 8)
+    assert coarse_small.load == coarse_large.load
+    assert improved.load < coarse_large.load
+
+
+def test_unaligned_workload_has_nonzero_bus_rounding_residual() -> None:
+    fixture = build_fixture(make_rng(7), (13, 19, 7), 8)
+    configs = [ArrayConfig(r, c, s) for r in (2, 4, 8) for c in (2, 4, 8) for s in (128, 256)]
+    sims = [simulate_network(c, fixture.model, fixture.inputs) for c in configs]
+    feats = [analytic_features(c, fixture.model, 8) for c in configs]
+    obs = [float(r.cycles) for r in sims]
+    model = fit_cost_model(feats[:8], obs[:8])
+    errs = relative_errors(model, feats[8:], obs[8:])
+    assert max(errs) > 0.0
+    assert max(errs) < 0.05
+
+
+def test_percentile_interpolation_and_validation() -> None:
+    assert percentile([10.0, 20.0, 30.0, 40.0], 0.0) == 10.0
+    assert percentile([40.0, 10.0, 30.0, 20.0], 0.5) == 25.0
+    assert percentile([10.0, 20.0, 30.0, 40.0], 1.0) == 40.0
+    assert percentile([5.0], 0.95) == 5.0
+    with pytest.raises(CalibrationError):
+        percentile([], 0.5)
+    with pytest.raises(CalibrationError):
+        percentile([1.0], 1.5)
+
+
+def test_r2_score_exact_and_edge_cases() -> None:
+    assert r2_score([10.0, 20.0, 30.0], [10.0, 20.0, 30.0]) == pytest.approx(1.0)
+    assert r2_score([10.0, 20.0, 30.0], [20.0, 20.0, 20.0]) == pytest.approx(0.0)
+    assert r2_score([5.0, 5.0], [5.0, 5.0]) == 1.0
+    assert r2_score([5.0, 5.0], [6.0, 6.0]) == 0.0
+    with pytest.raises(CalibrationError):
+        r2_score([], [])
+    with pytest.raises(CalibrationError):
+        r2_score([1.0], [1.0, 2.0])
+
+
+def test_build_and_summarize_residuals() -> None:
+    model = CostModel(alpha=1.0, beta=1.0)
+    feats = [Features(80.0, 20.0), Features(150.0, 50.0)]
+    residuals = build_residuals(model, feats, [100.0, 250.0], ["a", "b"])
+    assert residuals[0].residual == pytest.approx(0.0)
+    assert residuals[1].residual == pytest.approx(-50.0)
+    summary = summarize_residuals(residuals)
+    assert summary.count == 2
+    assert summary.max_relative_error == pytest.approx(0.2)
+    assert summary.mean_relative_error == pytest.approx(0.1)
+    assert summary.mae == pytest.approx(25.0)
+    assert summary.rmse == pytest.approx(math.sqrt(2500.0 / 2.0))
+    assert summary.mean_signed_residual == pytest.approx(-25.0)
+    as_dict = summary.to_dict()
+    assert as_dict["count"] == 2
+    assert "r2" in as_dict
+
+
+def test_residuals_reject_invalid_inputs() -> None:
+    model = CostModel(alpha=1.0, beta=1.0)
+    with pytest.raises(CalibrationError):
+        build_residuals(model, [Features(1.0, 1.0)], [0.0], ["zero"])
+    with pytest.raises(CalibrationError):
+        build_residuals(model, [Features(1.0, 1.0)], [1.0, 2.0], ["mismatch"])
+    with pytest.raises(CalibrationError):
+        summarize_residuals([])
+
+
+def test_group_sensitivity_buckets_by_key() -> None:
+    model = CostModel(alpha=1.0, beta=1.0)
+    feats = [Features(100.0, 0.0), Features(110.0, 0.0), Features(200.0, 0.0)]
+    residuals = build_residuals(model, feats, [100.0, 100.0, 250.0], ["c1", "c2", "c3"])
+    groups = group_sensitivity(residuals, ["small", "small", "large"])
+    by_name = {g.group: g for g in groups}
+    assert by_name["small"].count == 2
+    assert by_name["small"].mean_relative_error == pytest.approx(0.05)
+    assert by_name["small"].max_relative_error == pytest.approx(0.1)
+    assert by_name["large"].count == 1
+    assert by_name["large"].mean_signed_residual == pytest.approx(-50.0)
+    assert by_name["large"].to_dict()["group"] == "large"
+    with pytest.raises(CalibrationError):
+        group_sensitivity(residuals, ["only_one"])
+
+
+def test_predicted_energy_falls_back_when_sram_bytes_omitted() -> None:
+    cfg = ArrayConfig(2, 2, 128)
+    feat = Features(compute=10.0, load=5.0, operand_bytes=40.0, macs=16.0, out_bytes=8.0)
+    assumptions = Assumptions(mac_pj=1.0, sram_byte_pj=0.5, dram_byte_pj=20.0, idle_pe_cycle_pj=0.0)
+    expected = 16.0 * 1.0 + 40.0 * 0.5 + (40.0 + 8.0) * 20.0
+    assert predicted_energy_pj(cfg, feat, 15.0, assumptions) == pytest.approx(expected)

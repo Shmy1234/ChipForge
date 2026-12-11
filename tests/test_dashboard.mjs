@@ -521,3 +521,138 @@ test("calibration variant toggle, sensitivity group switch and theme toggle work
   assert.equal(storage.get("chipforge-theme"), "light");
   assert.equal(elements.get("themeToggle").getAttribute("aria-pressed"), "true");
 });
+
+test("keyboard navigation moves selection and preserves focus in charts and table", () => {
+  const { elements, api, doc } = bootDashboard(JSON.stringify(makeSampleReport()));
+  assert.equal(api.nextIndexFromKey([0, 1, 2], 0, "ArrowRight"), 1);
+  assert.equal(api.nextIndexFromKey([0, 1, 2], 0, "ArrowLeft"), 2);
+  assert.equal(api.nextIndexFromKey([0, 1, 2], 1, "Home"), 0);
+  assert.equal(api.nextIndexFromKey([0, 1, 2], 1, "End"), 2);
+  assert.equal(api.nextIndexFromKey([0, 1, 2], 1, "Tab"), null);
+
+  const scatterDot = elements.get("scatter").querySelector('[data-idx="2"]');
+  const rightEvt = scatterDot.dispatch("keydown", { key: "ArrowRight" });
+  assert.equal(rightEvt.prevented, true);
+  assert.notEqual(api.state.selected, 2);
+  assert.equal(doc.activeElement.getAttribute("data-chart"), "scatter");
+  assert.equal(doc.activeElement.getAttribute("data-idx"), String(api.state.selected));
+
+  const roofDot = elements.get("roofline").querySelector(`[data-idx="${api.state.selected}"]`);
+  const homeEvt = roofDot.dispatch("keydown", { key: "Home" });
+  assert.equal(homeEvt.prevented, true);
+  assert.equal(doc.activeElement.getAttribute("data-chart"), "roofline");
+
+  const calDot = elements.get("calibration").querySelector(`[data-idx="${api.state.selected}"]`);
+  const endEvt = calDot.dispatch("keydown", { key: "End" });
+  assert.equal(endEvt.prevented, true);
+  assert.equal(doc.activeElement.getAttribute("data-chart"), "calibration");
+
+  const rows = elements.get("table").querySelector("tbody").children;
+  const firstIdx = Number(rows[0].getAttribute("data-idx"));
+  const secondIdx = Number(rows[1].getAttribute("data-idx"));
+  const downEvt = rows[0].dispatch("keydown", { key: "ArrowDown" });
+  assert.equal(downEvt.prevented, true);
+  assert.equal(api.state.selected, secondIdx);
+  assert.equal(doc.activeElement.tagName, "tr");
+  assert.equal(doc.activeElement.getAttribute("data-idx"), String(secondIdx));
+
+  const activeRow = elements.get("table").querySelector(`tbody tr[data-idx="${secondIdx}"]`);
+  activeRow.dispatch("keydown", { key: "ArrowUp" });
+  assert.equal(api.state.selected, firstIdx);
+});
+
+test("URL hash persists and restores theme, axes, filters, sort, calibration and selection", () => {
+  const initialHash = "#theme=light&x=energy_pj&y=throughput_per_kcycle&front=1&q=4x8&sort=area_au%3Adesc&cal=coarse&sens=by_rows&sel=4x8-256";
+  const { elements, api, doc, win } = bootDashboard(JSON.stringify(makeSampleReport()), {
+    hash: initialHash,
+    protocol: "https:",
+  });
+  assert.equal(doc.documentElement.dataset.theme, "light");
+  assert.equal(api.state.x, "energy_pj");
+  assert.equal(api.state.y, "throughput_per_kcycle");
+  assert.equal(api.state.frontOnly, true);
+  assert.equal(api.state.filter, "4x8");
+  assert.deepEqual([...api.state.sort], ["area_au", -1]);
+  assert.equal(api.state.calVariant, "coarse");
+  assert.equal(api.state.sensGroup, "by_rows");
+  assert.equal(api.state.selected, 1);
+  assert.equal(elements.get("xaxis").value, "energy_pj");
+  assert.equal(elements.get("frontOnly").checked, true);
+  assert.equal(elements.get("filter").value, "4x8");
+
+  elements.get("calImproved").dispatch("click");
+  assert.doesNotMatch(win.location.hash, /cal=coarse/);
+
+  win.location.hash = "#theme=dark&sel=2x2-128&front=0&q=";
+  win.dispatch("hashchange");
+  assert.equal(doc.documentElement.dataset.theme, "dark");
+  assert.equal(api.state.selected, 0);
+  assert.equal(api.state.frontOnly, false);
+  assert.equal(api.state.filter, "");
+});
+
+test("URL hash parser safely ignores invalid or unknown parameters", () => {
+  const { api } = bootDashboard(JSON.stringify(makeSampleReport()), {
+    hash: "#theme=neon&x=bogus&y=nope&sort=unknown:sideways&cal=magic&sens=fake&sel=99x99-1",
+  });
+  assert.equal(api.state.theme, "dark");
+  assert.equal(api.state.x, "area_au");
+  assert.equal(api.state.y, "cycles");
+  assert.deepEqual([...api.state.sort], ["cycles", 1]);
+  assert.equal(api.state.calVariant, "improved");
+  assert.equal(api.state.sensGroup, "by_residency");
+  assert.equal(api.state.selected, 2);
+});
+
+test("generated dashboard report.json and index.html satisfy schema parity and boot cleanly", () => {
+  const dashDir = path.join(ROOT, "dashboard");
+  const reportText = fs.readFileSync(path.join(dashDir, "report.json"), "utf8");
+  const htmlText = fs.readFileSync(path.join(dashDir, "index.html"), "utf8");
+  const report = JSON.parse(reportText);
+
+  for (const token of ["STYLE", "REPORT", "SCRIPT"]) {
+    const marker = "/" + "*" + token + "*" + "/";
+    assert.equal(htmlText.includes(marker), false);
+  }
+  const reportMatch = htmlText.match(/id="report">([\s\S]*?)<\/script>/);
+  assert.ok(reportMatch);
+  assert.deepEqual(JSON.parse(reportMatch[1]), report);
+
+  const scriptMatches = [...htmlText.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scriptMatches.length, 1);
+  assert.doesNotThrow(() => new vm.Script(scriptMatches[0][1], { filename: "dashboard-inline.js" }));
+
+  assert.equal(report.version, 1);
+  assert.equal(report.points.length, 48);
+  assert.equal(report.calibration.model_variant, "partial_tile_residency");
+  assert.equal(report.calibration.gate, "pass");
+  assert.equal(report.calibration.baseline_coarse.gate, "refused");
+  assert.equal(report.model_driven.status, "ran");
+  assert.equal(report.model_driven.coverage_of_exhaustive_front, 1.0);
+  for (const p of report.points) {
+    for (const key of [
+      "rows",
+      "cols",
+      "scratch_bytes",
+      "residency_regime",
+      "cycles",
+      "predicted_cycles",
+      "cycle_residual",
+      "cycle_relative_error",
+      "coarse_predicted_cycles",
+      "area_au",
+      "energy_pj",
+      "intensity_macs_per_byte",
+      "macs_per_cycle",
+    ]) {
+      assert.ok(Object.prototype.hasOwnProperty.call(p, key), `missing point field ${key}`);
+    }
+  }
+
+  const { elements } = bootDashboard(reportText);
+  assert.equal(elements.get("app").hidden, false);
+  assert.equal(elements.get("scatter").querySelectorAll("circle").length, 48);
+  assert.equal(elements.get("roofline").querySelectorAll("circle").length, 48);
+  assert.equal(elements.get("calibration").querySelectorAll("circle").length, 48);
+  assert.equal(elements.get("table").querySelector("tbody").children.length, 48);
+});

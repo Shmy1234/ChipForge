@@ -1,112 +1,101 @@
 # ChipForge
 
-Explore INT8 accelerator trade-offs with a seeded Python reference, a cycle-stepped systolic-array simulator and an analytic cost model.
+Explore INT8 systolic-array trade-offs: a seeded Python reference, a cycle-stepped array simulator, an analytic cost model with a calibration gate, and a static design-space dashboard.
 
-**Status: research prototype.** The Python core runs locally. The C runtime, RTL verification, search CLI and visual dashboard remain planned; the [base specification](docs/spec.md) awaits owner approval.
+**Status: research prototype.** The Python core and the dashboard run locally with the standard library only. The C runtime, RTL checks and search CLI are planned; the [base specification](docs/spec.md) awaits owner approval.
 
-## Why it exists
+[screenshot: dashboard overview with KPI tiles, design-space scatter and selected-configuration panel]
 
-Choosing an inference accelerator means balancing latency, memory traffic, area and energy. Exhaustive hardware evaluation is expensive. ChipForge investigates whether a cheap analytic model can rank configurations after calibration against a slower simulator.
+## Problem
 
-The current probe exposes a useful limitation: its held-out maximum cycle error exceeds the draft calibration target. It is a reproducible starting point for research, with no claims of hardware speedup or silicon measurements.
+Choosing an inference accelerator means balancing latency, memory traffic, area and energy. Simulating every configuration is slow, so cheap analytic models are tempting, but they are only trustworthy once checked against the slower simulation. ChipForge makes that check explicit: a two-coefficient cost model is fitted on a few simulated configurations, tested on held-out ones, and refused for ranking when its error is too high.
 
-## What works today
+## What it does
 
-- Seeded synthetic dense networks with INT8 inputs and weights, integer requantization, saturation and optional ReLU.
-- A Python inference reference and shared text fixture serialization.
-- A cycle-stepped output-stationary array, including tiling, partial tiles, scratchpad weight residency and memory traffic counts.
-- Least-squares cycle estimation, explicit area and energy assumptions, and Pareto dominance utilities.
-- A calibration probe comparing analytic predictions with simulated network cycles.
+- Generates a seeded synthetic dense INT8 network (16 -> 24 -> 10, batch 8) with requantization, saturation and optional ReLU, plus an integer Python reference.
+- Simulates an output-stationary array cycle by cycle, with tiling, partial tiles, scratchpad weight residency and DRAM/SRAM traffic counts.
+- Sweeps 48 configurations (rows and columns in {2, 4, 8, 16}, scratchpad {128, 256, 512} bytes), computing simulated cycles, estimated area and modeled energy for each.
+- Extracts the exhaustive Pareto front over cycles, area and energy, and plots a roofline of attained MACs per cycle against arithmetic intensity.
+- Fits the cost model on 12 configurations, measures error on the other 36, and applies a 10% gate before any model-driven ranking.
+- Writes a self-contained `dashboard/index.html` (sortable table, selectable axes, keyboard-accessible charts) and `dashboard/report.json`.
 
-## Run the existing probe
+## Quick start
 
-Use Python 3.11 or newer. The runtime uses only the Python standard library. From the repository root, prepare a virtual environment once:
+Python 3.11 or newer; no runtime dependencies.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
+.venv/bin/python -m chipforge demo
 ```
 
-Then run the seeded probe with one command:
-
-```sh
-.venv/bin/python scratch_probe.py
-```
-
-On Windows PowerShell, setup is:
+On Windows PowerShell:
 
 ```powershell
 py -3 -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -e .
+& .\.venv\Scripts\python.exe -m chipforge demo
 ```
 
-Then run:
-
-```powershell
-& .\.venv\Scripts\python.exe scratch_probe.py
-```
-
-The probe generates a synthetic 16 -> 24 -> 10 network with a batch of 8 and seed 1234. It simulates 27 configurations: rows and columns in {2, 4, 8}, scratchpad capacity in {128, 256, 512} bytes. It first fits all configurations, then fits a seeded subset of 9 and evaluates 6 held-out configurations. The remaining 12 are unused in that second fit/evaluation; all 27 have already been simulated. This probe does not demonstrate simulation-budget savings.
-
-Output appears in this order: full-fit coefficients, full-fit maximum/mean relative error, subset-fit coefficients, held-out maximum/mean relative error. Errors are printed as fractions; multiply by 100 for percentages. The probe prints to the terminal and does not open a dashboard. The advertised `chipforge` package entry point is pending implementation; use the command above.
-
-## Reproduced results
-
-Produced by `scratch_probe.py` on the current prototype. Cycle observations come from the Python array simulator. These are errors against simulated cycles, not RTL or physical measurements.
-
-| Metric | Result | Evidence |
-| --- | ---: | --- |
-| Full-fit maximum relative cycle error | 29.2761% | Modeled prediction vs simulated cycles |
-| Full-fit mean relative cycle error | 6.7838% | Modeled prediction vs simulated cycles |
-| Held-out maximum relative cycle error | 14.2821% | Modeled prediction vs simulated cycles |
-| Held-out mean relative cycle error | 8.1883% | Modeled prediction vs simulated cycles |
-
-The held-out maximum exceeds the draft 10% target. The probe reports the error but does not enforce a calibration gate. A model-driven search should remain unavailable until that gate is implemented and its acceptance tests are approved.
+The demo simulates the design space (about a second), rewrites `dashboard/`, and opens the page. Use `--no-open` to skip the browser and `--out DIR` to change the directory. The seed comes from `RANDOM_SEED` (default 1234). The older single-purpose probe is still available as `python scratch_probe.py`.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Seed[Injected seeded generator] --> Fixture[Synthetic model and inputs]
+    Seed[Seeded generator] --> Fixture[Synthetic model and inputs]
     Fixture --> Reference[Integer Python reference]
     Fixture --> Array[Cycle-stepped array simulator]
     Fixture --> Features[Analytic features]
     Array --> Observed[Simulated cycles and traffic]
     Features --> Fit[Least-squares cost model]
     Observed --> Fit
-    Fit --> Probe[Calibration probe]
-    Observed --> Probe
+    Fit --> Gate{Held-out error under 10%?}
+    Gate -->|yes| ModelFront[Model-driven front]
+    Gate -->|no| Refuse[Refuse model-driven ranking]
     Array --> Energy[Modeled energy]
     Config[Array configuration] --> Area[Estimated area]
-    Reference --> Expected[Expected inference outputs]
+    Observed --> Report[report.json]
+    Energy --> Report
+    Area --> Report
+    Gate --> Report
+    Report --> Page[Static dashboard page]
 ```
 
-The implementation lives in [`src/chipforge`](src/chipforge). [`tests`](tests) checks reference arithmetic, fixture replay, array/reference agreement, cycle accounting, cost fitting and Pareto behavior. The [architecture document](docs/architecture.md) separates the current modules from the proposed integration.
+Code is in [`src/chipforge`](src/chipforge): `arraysim`, `costmodel`, `pareto`, `report` (the sweep), `page` and `web/` (dashboard assets), `cli`. See the [architecture document](docs/architecture.md) for the planned C and RTL integration.
+
+## Results
+
+All numbers come from `python -m chipforge demo` (seed 1234, synthetic workload). Cycles are from the Python simulator, not RTL. Area is in arbitrary units from a linear estimate. Energy uses uncalibrated per-operation constants. None is measured on hardware.
+
+| Result | Value | Evidence |
+| --- | ---: | --- |
+| Configurations simulated | 48 | simulated |
+| Cycle range across the space | 259 to 2,076 | simulated |
+| Peak throughput (8x16, 128 B scratchpad) | 30.9 inferences per 1k cycles | simulated |
+| Smallest area (2x2, 128 B) | 1,156 a.u. | estimated |
+| Lowest energy (4x16, 512 B) | 33,622 pJ | modeled |
+| Exhaustive Pareto front size | 17 of 48 | simulated cycles, estimated area, modeled energy |
+| Held-out maximum cycle error (36 configurations) | 31.9% | modeled vs simulated |
+| Held-out mean cycle error | 11.8% | modeled vs simulated |
+| Calibration gate (10% limit) | refused | modeled |
+
+The cost model does not pass its own gate on this space, so the model-driven search is refused and its coverage of the exhaustive front is not reported. Exhaustive simulation is the reference. An earlier 27-configuration probe over a smaller space (sizes up to 8) reached a held-out maximum error of 14.3% and a mean of 8.2%, still above the limit.
 
 ## Verification
-
-Install development tools with the existing pinned requirements, then run:
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
 ./verify --fast
 ```
 
-On Windows, invoke verification through Git Bash:
+On Windows, run `& 'C:\Program Files\Git\bin\bash.exe' ./verify --fast`. It runs formatting, lint, strict type checks, the docs and hygiene checks, and all tests. See [PROGRESS.md](PROGRESS.md) for the latest evidence.
 
-```powershell
-& 'C:\Program Files\Git\bin\bash.exe' ./verify --fast
-```
-
-The local fast run passes formatting, lint, strict types and all 51 tests. See [PROGRESS.md](PROGRESS.md) for the latest evidence and remaining checks. The [devcontainer](.devcontainer/devcontainer.json) is the documented toolchain environment.
-
-## Limits and next steps
+## Limitations
 
 - The workload is synthetic and dense-only; there is no trained-model accuracy evaluation.
-- Calibration uses one seed and a small design space. Generalization to other workloads is unverified.
-- Cycle counts come from the Python simulator; C/RTL bit-exact agreement and RTL cycle agreement are pending.
-- Area is a linear estimate in arbitrary units. Energy uses uncalibrated per-operation constants. Neither is a physical measurement or synthesis result.
-- The pre-existing predicted-energy extension needs dedicated validation before it drives any search.
-- Automated exploration, calibration refusal, report export, the browser demo and responsive/accessibility validation remain incomplete.
-
-Next: approve the [draft spec and acceptance criteria](docs/spec.md), implement the calibration gate and workflow, then build the Pareto dashboard from generated reports.
+- Calibration uses one seed. The two-coefficient model is too coarse for this space; improving it is open work.
+- Cycles come from the Python simulator. C and RTL bit-exact agreement and RTL cycle agreement are pending and have not been run.
+- Area and energy are placeholder models; there is no synthesis result.
+- The dashboard is generated from `src/chipforge/web`; a non-editable install does not yet bundle those assets.
+- The C runtime, RTL tile, cocotb test and multi-fidelity search remain planned.

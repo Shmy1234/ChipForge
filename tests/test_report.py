@@ -65,7 +65,16 @@ def test_gate_passes_with_generous_limit() -> None:
 
 
 def test_gate_refuses_when_held_out_error_exceeds_limit() -> None:
-    report = build_report(small_settings(limit=0.0))
+    unaligned = ReportSettings(
+        seed=7,
+        rows=(2, 4),
+        cols=(2, 4, 8),
+        scratch=(128, 256),
+        train_count=6,
+        held_out_limit=0.0,
+        dims=(13, 19, 7),
+    )
+    report = build_report(unaligned)
     assert report["calibration"]["gate"] == "refused"
     assert report["model_driven"]["status"] == "refused"
     assert not any(p["on_model_front"] for p in report["points"])

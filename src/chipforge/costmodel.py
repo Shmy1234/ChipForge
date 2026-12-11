@@ -26,6 +26,7 @@ class Features:
     operand_bytes: float = 0.0
     macs: float = 0.0
     out_bytes: float = 0.0
+    sram_bytes: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +51,18 @@ def describe_assumptions(assumptions: Assumptions) -> dict[str, float | str]:
     }
 
 
-def analytic_features(config: ArrayConfig, model: Model, batch: int) -> Features:
+def residency_regime(config: ArrayConfig, model: Model) -> str:
+    resident_layers = sum(
+        1 for layer in model.layers if layer.in_dim * layer.out_dim <= config.scratch_bytes
+    )
+    if resident_layers == 0:
+        return "none"
+    if resident_layers == len(model.layers):
+        return "all"
+    return "partial"
+
+
+def coarse_analytic_features(config: ArrayConfig, model: Model, batch: int) -> Features:
     compute = load = operand = macs = out_bytes = 0.0
     row_tiles = ceil_div(batch, config.rows)
     for layer in model.layers:
@@ -61,7 +73,28 @@ def analytic_features(config: ArrayConfig, model: Model, batch: int) -> Features
         operand += tiles * operand_bytes
         macs += batch * layer.in_dim * layer.out_dim
         out_bytes += batch * layer.out_dim
-    return Features(compute, load, operand, macs, out_bytes)
+    return Features(compute, load, operand, macs, out_bytes, operand)
+
+
+def analytic_features(config: ArrayConfig, model: Model, batch: int) -> Features:
+    compute = load = dram_operand = sram_operand = macs = out_bytes = 0.0
+    row_tiles = ceil_div(batch, config.rows)
+    for layer in model.layers:
+        col_tiles = ceil_div(layer.out_dim, config.cols)
+        tiles = row_tiles * col_tiles
+        compute += tiles * tile_cycles(layer.in_dim, config.rows, config.cols)
+        weight_bytes = layer.in_dim * layer.out_dim
+        a_total = col_tiles * batch * layer.in_dim
+        b_sram = row_tiles * weight_bytes
+        resident = weight_bytes <= config.scratch_bytes
+        b_dram = weight_bytes if resident else b_sram
+        layer_dram = a_total + b_dram
+        load += layer_dram / config.bytes_per_cycle
+        dram_operand += layer_dram
+        sram_operand += a_total + b_sram
+        macs += batch * weight_bytes
+        out_bytes += batch * layer.out_dim
+    return Features(compute, load, dram_operand, macs, out_bytes, sram_operand)
 
 
 def fit_cost_model(points: list[Features], observed: list[float]) -> CostModel:
@@ -110,9 +143,10 @@ def predicted_energy_pj(
     assumptions: Assumptions = Assumptions(),
 ) -> float:
     idle = max(0.0, cycles * config.rows * config.cols - features.macs)
+    sram_bytes = features.sram_bytes if features.sram_bytes > 0.0 else features.operand_bytes
     return (
         features.macs * assumptions.mac_pj
-        + features.operand_bytes * (assumptions.sram_byte_pj + assumptions.dram_byte_pj)
-        + features.out_bytes * assumptions.dram_byte_pj
+        + sram_bytes * assumptions.sram_byte_pj
+        + (features.operand_bytes + features.out_bytes) * assumptions.dram_byte_pj
         + idle * assumptions.idle_pe_cycle_pj
     )

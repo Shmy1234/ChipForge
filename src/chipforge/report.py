@@ -45,6 +45,8 @@ class ReportSettings:
     train_count: int = 12
     held_out_limit: float = 0.10
     batch: int = DEFAULT_BATCH
+    dims: tuple[int, ...] = DEFAULT_DIMS
+    bytes_per_cycle: int = DEFAULT_BYTES_PER_CYCLE
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +58,10 @@ class Simulated:
 
 def configurations(settings: ReportSettings) -> list[ArrayConfig]:
     return [
-        ArrayConfig(r, c, s) for r in settings.rows for c in settings.cols for s in settings.scratch
+        ArrayConfig(r, c, s, settings.bytes_per_cycle)
+        for r in settings.rows
+        for c in settings.cols
+        for s in settings.scratch
     ]
 
 
@@ -151,7 +156,7 @@ def model_driven_section(
 
 
 def build_report(settings: ReportSettings = ReportSettings()) -> dict[str, Any]:
-    fixture = build_fixture(make_rng(settings.seed), DEFAULT_DIMS, settings.batch)
+    fixture = build_fixture(make_rng(settings.seed), settings.dims, settings.batch)
     runs = simulate_all(fixture, settings)
     train, held_out = split_indices(len(runs), settings.train_count, settings.seed)
     model, errors = calibrate(runs, train, held_out)
@@ -171,8 +176,8 @@ def build_report(settings: ReportSettings = ReportSettings()) -> dict[str, Any]:
     return {
         "version": REPORT_VERSION,
         "seed": settings.seed,
-        "workload": {"dims": list(DEFAULT_DIMS), "batch": settings.batch, "kind": "synthetic"},
-        "bytes_per_cycle": DEFAULT_BYTES_PER_CYCLE,
+        "workload": {"dims": list(settings.dims), "batch": settings.batch, "kind": "synthetic"},
+        "bytes_per_cycle": settings.bytes_per_cycle,
         "evidence": EVIDENCE,
         "assumptions": describe_assumptions(assumptions),
         "calibration": {

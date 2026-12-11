@@ -65,7 +65,16 @@ def test_gate_passes_with_generous_limit() -> None:
 
 
 def test_gate_refuses_when_held_out_error_exceeds_limit() -> None:
-    report = build_report(small_settings(limit=0.0))
+    unaligned = ReportSettings(
+        seed=7,
+        rows=(2, 4),
+        cols=(2, 4, 8),
+        scratch=(128, 256),
+        train_count=6,
+        held_out_limit=0.0,
+        dims=(13, 19, 7),
+    )
+    report = build_report(unaligned)
     assert report["calibration"]["gate"] == "refused"
     assert report["model_driven"]["status"] == "refused"
     assert not any(p["on_model_front"] for p in report["points"])
@@ -84,3 +93,72 @@ def test_too_few_configurations_for_training_is_rejected() -> None:
     )
     with pytest.raises(CalibrationError):
         build_report(settings)
+
+
+def test_report_includes_calibration_diagnostics_and_sensitivity() -> None:
+    report = build_report(small_settings())
+    cal = report["calibration"]
+    assert cal["model_variant"] == "partial_tile_residency"
+    assert cal["held_out_r2"] == pytest.approx(1.0)
+    assert cal["held_out_rmse_cycles"] == pytest.approx(0.0)
+    assert cal["held_out_p95_error"] == pytest.approx(0.0)
+    assert "config" in cal["worst_held_out"]
+    sensitivity = cal["sensitivity"]
+    assert set(sensitivity) == {"by_scratch_bytes", "by_residency", "by_rows", "by_cols"}
+    assert sum(g["count"] for g in sensitivity["by_residency"]) == cal["held_out_count"]
+    baseline = cal["baseline_coarse"]
+    assert baseline["model_variant"] == "coarse_full_tile"
+    assert baseline["held_out_max_error"] > cal["held_out_max_error"]
+
+
+def test_default_report_passes_gate_and_tracks_coarse_baseline_refusal() -> None:
+    report = build_report(ReportSettings())
+    cal = report["calibration"]
+    assert len(report["points"]) == 48
+    assert cal["gate"] == "pass"
+    assert report["model_driven"]["status"] == "ran"
+    assert report["model_driven"]["coverage_of_exhaustive_front"] == pytest.approx(1.0)
+    assert cal["baseline_coarse"]["gate"] == "refused"
+    assert cal["baseline_coarse"]["held_out_max_error"] > 0.10
+
+
+def test_unaligned_report_respects_tight_and_loose_limits() -> None:
+    base = ReportSettings(
+        seed=7,
+        rows=(2, 4),
+        cols=(2, 4, 8),
+        scratch=(128, 256),
+        train_count=6,
+        dims=(13, 19, 7),
+        held_out_limit=0.001,
+    )
+    tight = build_report(base)
+    assert tight["calibration"]["gate"] == "refused"
+    assert tight["calibration"]["held_out_max_error"] > 0.001
+    loose = build_report(
+        ReportSettings(
+            seed=7,
+            rows=(2, 4),
+            cols=(2, 4, 8),
+            scratch=(128, 256),
+            train_count=6,
+            dims=(13, 19, 7),
+            held_out_limit=0.10,
+        )
+    )
+    assert loose["calibration"]["gate"] == "pass"
+    assert loose["model_driven"]["status"] == "ran"
+
+
+def test_custom_bytes_per_cycle_propagates_to_report() -> None:
+    settings = ReportSettings(
+        seed=7,
+        rows=(2, 4),
+        cols=(2, 4),
+        scratch=(128, 256),
+        train_count=4,
+        bytes_per_cycle=12,
+    )
+    report = build_report(settings)
+    assert report["bytes_per_cycle"] == 12
+    assert report["calibration"]["held_out_max_error"] > 0.0

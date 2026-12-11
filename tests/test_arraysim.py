@@ -111,3 +111,57 @@ def test_traffic_and_macs_counted() -> None:
 def test_config_rejects_non_positive(rows: int, cols: int, scratch: int, bpc: int) -> None:
     with pytest.raises(ConfigError):
         ArrayConfig(rows=rows, cols=cols, scratch_bytes=scratch, bytes_per_cycle=bpc)
+
+
+def test_partial_tile_when_array_exceeds_layer_dimensions() -> None:
+    layer = layer_for(small_matrix(5, 4, seed=11))
+    inputs = small_matrix(3, 5, seed=12)
+    cfg = ArrayConfig(rows=16, cols=16, scratch_bytes=128)
+    result = run_layer(cfg, layer, inputs)
+    assert result.outputs == dense_forward(layer, inputs)
+    assert result.compute_cycles == tile_cycles(5, 16, 16)
+    assert result.macs == 3 * 5 * 4
+    assert result.sram_bytes == 3 * 5 + 5 * 4
+    assert result.dram_bytes == 3 * 5 + 5 * 4 + 3 * 4
+
+
+def test_scratchpad_boundary_exact_fit_vs_spill() -> None:
+    layer = layer_for(small_matrix(4, 6, seed=13))
+    inputs = small_matrix(6, 4, seed=14)
+    exact_fit = run_layer(ArrayConfig(rows=2, cols=3, scratch_bytes=24), layer, inputs)
+    one_short = run_layer(ArrayConfig(rows=2, cols=3, scratch_bytes=23), layer, inputs)
+    assert exact_fit.outputs == one_short.outputs
+    assert exact_fit.compute_cycles == one_short.compute_cycles
+    assert exact_fit.sram_bytes == one_short.sram_bytes
+    assert exact_fit.dram_bytes < one_short.dram_bytes
+    assert exact_fit.load_cycles < one_short.load_cycles
+
+
+def test_bandwidth_scaling_reduces_load_cycles_monotonically() -> None:
+    fixture = build_fixture(make_rng(9), (13, 19, 7), 8)
+    results = [
+        simulate_network(
+            ArrayConfig(rows=4, cols=4, scratch_bytes=256, bytes_per_cycle=bpc),
+            fixture.model,
+            fixture.inputs,
+        )
+        for bpc in (1, 4, 8, 32)
+    ]
+    for earlier, later in zip(results, results[1:], strict=False):
+        assert later.outputs == earlier.outputs
+        assert later.compute_cycles == earlier.compute_cycles
+        assert later.dram_bytes == earlier.dram_bytes
+        assert later.load_cycles <= earlier.load_cycles
+    assert results[-1].load_cycles < results[0].load_cycles
+
+
+def test_single_element_array_and_layer() -> None:
+    layer = layer_for(((3,),))
+    inputs = ((4,),)
+    result = run_layer(
+        ArrayConfig(rows=1, cols=1, scratch_bytes=1, bytes_per_cycle=1), layer, inputs
+    )
+    assert result.outputs == dense_forward(layer, inputs)
+    assert result.compute_cycles == tile_cycles(1, 1, 1)
+    assert result.load_cycles == 2
+    assert result.macs == 1

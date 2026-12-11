@@ -18,18 +18,30 @@ const COLUMNS = [
   ["dram_bytes", "DRAM bytes", "simulated"],
 ];
 const SENS_KEYS = ["by_residency", "by_scratch_bytes", "by_rows", "by_cols"];
+const COLUMN_KEYS = COLUMNS.map(([k]) => k);
 const THEME_KEY = "chipforge-theme";
-const state = {
-  report: null,
-  selected: 0,
-  sort: ["cycles", 1],
-  frontOnly: false,
-  filter: "",
+const DEFAULTS = {
   x: "area_au",
   y: "cycles",
+  frontOnly: false,
+  filter: "",
+  sortKey: "cycles",
+  sortDir: 1,
   calVariant: "improved",
   sensGroup: "by_residency",
   theme: "dark",
+};
+const state = {
+  report: null,
+  selected: 0,
+  sort: [DEFAULTS.sortKey, DEFAULTS.sortDir],
+  frontOnly: DEFAULTS.frontOnly,
+  filter: DEFAULTS.filter,
+  x: DEFAULTS.x,
+  y: DEFAULTS.y,
+  calVariant: DEFAULTS.calVariant,
+  sensGroup: DEFAULTS.sensGroup,
+  theme: DEFAULTS.theme,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -85,6 +97,93 @@ function applyTheme(theme, persist = true) {
       return;
     }
   }
+}
+
+function serializeHashState(s) {
+  const params = new URLSearchParams();
+  if (s.theme && s.theme !== DEFAULTS.theme) params.set("theme", s.theme);
+  if (s.x && s.x !== DEFAULTS.x) params.set("x", s.x);
+  if (s.y && s.y !== DEFAULTS.y) params.set("y", s.y);
+  if (s.frontOnly) params.set("front", "1");
+  if (s.filter && s.filter.trim() !== "") params.set("q", s.filter.trim());
+  if (s.sort && (s.sort[0] !== DEFAULTS.sortKey || s.sort[1] !== DEFAULTS.sortDir)) {
+    params.set("sort", `${s.sort[0]}:${s.sort[1] > 0 ? "asc" : "desc"}`);
+  }
+  if (s.calVariant && s.calVariant !== DEFAULTS.calVariant) params.set("cal", s.calVariant);
+  if (s.sensGroup && s.sensGroup !== DEFAULTS.sensGroup) params.set("sens", s.sensGroup);
+  if (s.report && s.report.points && s.report.points[s.selected]) {
+    params.set("sel", configId(s.report.points[s.selected]));
+  }
+  const encoded = params.toString();
+  return encoded ? `#${encoded}` : "";
+}
+
+function parseHashState(rawHash, points) {
+  const cleaned = String(rawHash || "").replace(/^[#?]+/, "");
+  if (!cleaned) return {};
+  const params = new URLSearchParams(cleaned);
+  const out = {};
+  const theme = params.get("theme");
+  if (theme === "dark" || theme === "light") out.theme = theme;
+  const x = params.get("x");
+  if (x && Object.prototype.hasOwnProperty.call(AXES, x)) out.x = x;
+  const y = params.get("y");
+  if (y && Object.prototype.hasOwnProperty.call(AXES, y)) out.y = y;
+  if (params.has("front")) out.frontOnly = params.get("front") === "1" || params.get("front") === "true";
+  if (params.has("q")) out.filter = params.get("q") || "";
+  const sortRaw = params.get("sort");
+  if (sortRaw) {
+    const [key, dir] = sortRaw.split(":");
+    if (COLUMN_KEYS.includes(key)) out.sort = [key, dir === "desc" ? -1 : 1];
+  }
+  const cal = params.get("cal");
+  if (cal === "improved" || cal === "coarse") out.calVariant = cal;
+  const sens = params.get("sens");
+  if (sens && SENS_KEYS.includes(sens)) out.sensGroup = sens;
+  const sel = params.get("sel");
+  if (sel && Array.isArray(points)) {
+    const idx = points.findIndex((p) => configId(p) === sel);
+    if (idx >= 0) out.selected = idx;
+  }
+  return out;
+}
+
+function syncHash() {
+  if (typeof window === "undefined" || !window.location) return;
+  const next = serializeHashState(state);
+  try {
+    if (window.location.hash !== next) {
+      if (window.history && window.history.replaceState && window.location.protocol !== "file:") {
+        window.history.replaceState(null, "", next || window.location.pathname + window.location.search);
+      } else {
+        window.location.hash = next;
+      }
+    }
+  } catch (e) {
+    return;
+  }
+}
+
+function applyUrlState(rawHash, points) {
+  const parsed = parseHashState(rawHash, points);
+  if (parsed.theme) applyTheme(parsed.theme, false);
+  if (parsed.x) state.x = parsed.x;
+  if (parsed.y) state.y = parsed.y;
+  if (parsed.frontOnly !== undefined) state.frontOnly = parsed.frontOnly;
+  if (parsed.filter !== undefined) state.filter = parsed.filter;
+  if (parsed.sort) state.sort = parsed.sort;
+  if (parsed.calVariant) state.calVariant = parsed.calVariant;
+  if (parsed.sensGroup) state.sensGroup = parsed.sensGroup;
+  if (parsed.selected !== undefined) state.selected = parsed.selected;
+  return parsed;
+}
+
+function syncControlsFromState() {
+  if ($("xaxis")) $("xaxis").value = state.x;
+  if ($("yaxis")) $("yaxis").value = state.y;
+  if ($("frontOnly")) $("frontOnly").checked = state.frontOnly;
+  if ($("filter")) $("filter").value = state.filter;
+  if ($("sensGroup")) $("sensGroup").value = state.sensGroup;
 }
 
 function load() {
@@ -417,6 +516,7 @@ function resetFilters() {
   if ($("frontOnly")) $("frontOnly").checked = false;
   if ($("filter")) $("filter").value = "";
   drawTable();
+  syncHash();
   announce("Filters cleared.");
 }
 
@@ -432,6 +532,7 @@ function drawTable() {
     const act = () => {
       state.sort = [key, state.sort[0] === key ? -state.sort[1] : 1];
       drawTable();
+      syncHash();
       announce(`Sorted by ${label} ${state.sort[1] > 0 ? "ascending" : "descending"}.`);
     };
     th.addEventListener("click", act);
@@ -498,15 +599,21 @@ function select(i, options = null) {
   drawDetail();
   drawTable();
   focusSelectedTarget(i, options);
+  if (!options || options.sync !== false) syncHash();
   announce(`Selected ${name(state.report.points[i])}.`);
 }
 
 function init() {
-  applyTheme(readStoredTheme(), false);
+  const rawUrl = (typeof window !== "undefined" && window.location)
+    ? (window.location.hash || window.location.search || "")
+    : "";
+  const preUrl = parseHashState(rawUrl, null);
+  applyTheme(preUrl.theme || readStoredTheme(), false);
   const themeBtn = $("themeToggle");
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
       applyTheme(state.theme === "dark" ? "light" : "dark", true);
+      syncHash();
       announce(`Switched to ${state.theme} theme.`);
     });
   }
@@ -516,45 +623,59 @@ function init() {
     const sel = $(id);
     sel.replaceChildren();
     for (const [k, v] of Object.entries(AXES)) sel.append(el("option", { value: k }, v.label));
-    sel.value = id === "xaxis" ? state.x : state.y;
     sel.addEventListener("change", () => {
       state[id === "xaxis" ? "x" : "y"] = sel.value;
       drawScatter();
+      syncHash();
     });
   }
   if ($("calImproved")) {
     $("calImproved").addEventListener("click", () => {
       state.calVariant = "improved";
       drawCalibration();
+      syncHash();
     });
   }
   if ($("calCoarse")) {
     $("calCoarse").addEventListener("click", () => {
       state.calVariant = "coarse";
       drawCalibration();
+      syncHash();
     });
   }
   if ($("sensGroup")) {
-    $("sensGroup").value = state.sensGroup;
     $("sensGroup").addEventListener("change", (e) => {
       state.sensGroup = SENS_KEYS.includes(e.target.value) ? e.target.value : "by_residency";
       drawCalibration();
+      syncHash();
     });
   }
   $("frontOnly").addEventListener("change", (e) => {
     state.frontOnly = e.target.checked;
     drawTable();
+    syncHash();
   });
   $("filter").addEventListener("input", (e) => {
     state.filter = e.target.value;
     drawTable();
+    syncHash();
   });
   if ($("clearFilters")) $("clearFilters").addEventListener("click", resetFilters);
   if ($("resetEmpty")) $("resetEmpty").addEventListener("click", resetFilters);
   state.selected = state.report.points.reduce((a, p, i, arr) => (p.cycles < arr[a].cycles ? i : a), 0);
+  applyUrlState(rawUrl, state.report.points);
+  syncControlsFromState();
   drawKpis();
   drawAssumptions();
-  select(state.selected);
+  select(state.selected, { sync: false });
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("hashchange", () => {
+      if (!state.report) return;
+      applyUrlState(window.location.hash, state.report.points);
+      syncControlsFromState();
+      select(state.selected, { sync: false });
+    });
+  }
   $("state").hidden = true;
   $("app").hidden = false;
 }
@@ -564,6 +685,7 @@ if (typeof globalThis !== "undefined") {
     AXES,
     COLUMNS,
     SENS_KEYS,
+    DEFAULTS,
     state,
     fmt,
     pct,
@@ -575,6 +697,9 @@ if (typeof globalThis !== "undefined") {
     logTicks,
     visibleRows,
     nextIndexFromKey,
+    serializeHashState,
+    parseHashState,
+    syncHash,
     activeCalibration,
     applyTheme,
     resetFilters,

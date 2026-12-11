@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,47 +9,79 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div id="liveStatus" class="sr-only" role="status" aria-live="polite"></div>
-<header class="top">
-  <div class="brand">
-    <h1>ChipForge</h1>
-    <p class="sub">INT8 systolic-array design space: cycles, area and energy for one synthetic workload</p>
-  </div>
-  <div class="top-right">
-    <div class="legend" aria-label="Evidence labels">
-      <span class="badge simulated">simulated</span>
-      <span class="badge estimated">estimated</span>
-      <span class="badge modeled">modeled</span>
-      <span class="note">No metric on this page is measured on silicon.</span>
+<div id="liveStatus" class="sr-only" role="status"></div>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <div class="brand"><span class="chip-mark" aria-hidden="true"></span>ChipForge</div>
+    <div class="masthead-actions">
+      <span class="masthead-note">No silicon measurements</span>
+      <button type="button" id="themeToggle" class="btn theme-toggle" aria-pressed="false"><span class="theme-dot" aria-hidden="true"></span>Light theme</button>
     </div>
-    <button type="button" id="themeToggle" class="btn" aria-pressed="false" aria-label="Switch color theme">Light theme</button>
   </div>
 </header>
-<main id="main">
+<main id="main" class="shell" tabindex="-1">
+  <header class="intro">
+    <div>
+      <h1>Design-space explorer</h1>
+      <p class="sub">Compare INT8 systolic-array configurations by cycles, area and energy.</p>
+    </div>
+    <div id="workload" class="workload" hidden></div>
+  </header>
   <div id="state" class="state" role="status">Loading report</div>
   <div id="app" hidden>
-    <section class="kpis" id="kpis" aria-label="Summary"></section>
-    <section class="grid">
-      <article class="card wide">
-        <div class="card-head">
-          <h2>Design space</h2>
-          <div class="controls">
+    <section class="kpis" id="kpis" aria-label="Sweep summary"></section>
+    <div class="workspace">
+      <section class="panel plot" aria-labelledby="scatter-title">
+        <div class="panel-head">
+          <h2 id="scatter-title">Configuration trade-offs</h2>
+          <div class="controls axis-controls">
             <label>X <select id="xaxis" aria-label="X axis metric"></select></label>
             <label>Y <select id="yaxis" aria-label="Y axis metric"></select></label>
           </div>
         </div>
+        <div class="chart-key" aria-label="Scatter plot legend">
+          <span><i class="key-dot front"></i>Pareto front</span>
+          <span><i class="key-dot rest"></i>Dominated</span>
+          <span><i class="key-dot selected"></i>Selected</span>
+        </div>
         <div id="scatter" class="chart"></div>
-        <p class="hint">Teal points are on the exhaustive Pareto front over simulated cycles, estimated area and modeled energy. Larger markers have more scratchpad. Click, press Enter, or use Arrow keys to inspect points.</p>
-      </article>
-      <aside class="card" id="detail" aria-live="polite"></aside>
-      <article class="card">
-        <div class="card-head"><h2>Roofline</h2><span class="badge modeled">modeled</span></div>
+        <p class="hint">The Pareto front minimizes simulated cycles, estimated area and modeled energy. Larger markers indicate more scratchpad. Select a point or move with the arrow keys.</p>
+      </section>
+      <aside class="panel inspector" aria-labelledby="inspector-title">
+        <div class="panel-head"><h2 id="inspector-title">Configuration inspector</h2></div>
+        <label class="config-control" for="configSelect">Selected configuration</label>
+        <select id="configSelect"></select>
+        <div id="detail"></div>
+      </aside>
+    </div>
+    <section class="panel configurations" aria-labelledby="configurations-title">
+      <div class="panel-head">
+        <h2 id="configurations-title">All configurations</h2>
+        <div class="controls">
+          <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
+          <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
+          <button type="button" id="clearFilters" class="btn" hidden>Reset</button>
+        </div>
+      </div>
+      <div id="tableWrap" class="table-wrap" role="region" aria-label="Configuration results" tabindex="0"><table id="table" aria-labelledby="configurations-title"></table></div>
+      <div id="empty" class="state" hidden>
+        <p role="status">No configuration matches the filter.</p>
+        <button type="button" id="resetEmpty" class="btn">Reset filters</button>
+      </div>
+    </section>
+    <div class="diagnostics">
+      <section class="panel" aria-labelledby="roofline-title">
+        <div class="panel-head"><h2 id="roofline-title">Roofline</h2><span class="badge modeled">modeled</span></div>
+        <div class="chart-key" aria-label="Roofline legend">
+          <span><i class="key-dot front"></i>Pareto front</span>
+          <span><i class="key-dot rest"></i>Dominated</span>
+        </div>
         <div id="roofline" class="chart"></div>
-        <p class="hint">Attained MACs per cycle against arithmetic intensity (MACs per DRAM byte). The slanted line is the shared bandwidth roof; each dashed line is one array-size compute roof.</p>
-      </article>
-      <article class="card">
-        <div class="card-head">
-          <h2>Cost-model calibration</h2>
+        <p class="hint">Attained MACs per cycle against arithmetic intensity. The slanted line is the shared bandwidth roof. Dashed lines show array-size compute roofs.</p>
+      </section>
+      <section class="panel" aria-labelledby="calibration-title">
+        <div class="panel-head">
+          <h2 id="calibration-title">Cost-model calibration</h2>
           <div class="controls">
             <div class="seg" role="group" aria-label="Calibration model variant">
               <button type="button" id="calImproved" class="btn active" aria-pressed="true">Improved</button>
@@ -58,12 +90,16 @@
             <span class="badge modeled">modeled</span>
           </div>
         </div>
-        <div id="gate"></div>
+        <div id="gate" role="status"></div>
         <div id="calStats" class="cal-stats"></div>
+        <div class="chart-key" aria-label="Calibration plot legend">
+          <span><i class="key-dot train"></i>Training</span>
+          <span><i class="key-dot held"></i>Held out</span>
+        </div>
         <div id="calibration" class="chart"></div>
-        <p class="hint">Predicted against simulated cycles. Points on the diagonal are exact.</p>
+        <p class="hint">The diagonal marks exact agreement between predicted and simulated cycles.</p>
         <div class="sens-head">
-          <h3>Held-out residual sensitivity</h3>
+          <h3 id="sensitivity-title">Held-out residual sensitivity</h3>
           <label class="controls">Group <select id="sensGroup" aria-label="Sensitivity grouping">
             <option value="by_residency">By residency</option>
             <option value="by_scratch_bytes">By scratchpad</option>
@@ -71,28 +107,16 @@
             <option value="by_cols">By cols</option>
           </select></label>
         </div>
-        <div id="sensitivity" class="sens-wrap"></div>
-      </article>
-    </section>
-    <section class="card">
-      <div class="card-head">
-        <h2>All configurations</h2>
-        <div class="controls">
-          <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
-          <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
-          <button type="button" id="clearFilters" class="btn" hidden>Reset</button>
-        </div>
-      </div>
-      <div class="table-wrap"><table id="table"></table></div>
-      <div id="empty" class="state" hidden>
-        <div>No configuration matches the filter.</div>
-        <button type="button" id="resetEmpty" class="btn">Reset filters</button>
-      </div>
-    </section>
-    <section class="card" id="assumptions"></section>
+        <div id="sensitivity" class="sens-wrap" role="region" aria-labelledby="sensitivity-title" tabindex="0"></div>
+      </section>
+    </div>
+    <section class="evidence" id="assumptions"></section>
   </div>
+  <noscript>
+    <style>#state{display:none}</style>
+    <p class="state">Enable JavaScript to explore the dashboard, or open <a href="report.json">the report data</a>.</p>
+  </noscript>
 </main>
-<noscript><p class="state">This page needs JavaScript to draw the charts. The data is in report.json.</p></noscript>
 <script type="application/json" id="report">/*REPORT*/</script>
 <script>/*SCRIPT*/</script>
 </body>

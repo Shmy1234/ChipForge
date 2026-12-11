@@ -34,3 +34,23 @@ def test_front_members_are_undominated_and_cover_the_rest(raw: list[tuple[int, i
     for i, p in enumerate(points):
         dominated = any(dominates(q, p) for q in points)
         assert (i in front) == (not dominated)
+
+
+def test_single_point_is_always_on_front() -> None:
+    assert pareto_indices([(42.0, 100.0, 5.0)]) == [0]
+
+
+def test_identical_points_all_remain_on_front() -> None:
+    points = [(5.0, 5.0, 5.0), (5.0, 5.0, 5.0), (6.0, 5.0, 5.0)]
+    assert pareto_indices(points) == [0, 1]
+
+
+def test_pareto_invariant_under_positive_scaling() -> None:
+    points = [(10.0, 4.0, 100.0), (5.0, 8.0, 120.0), (12.0, 9.0, 150.0), (7.0, 6.0, 80.0)]
+    scaled = [(a * 3.5, b * 0.25, c * 10.0) for a, b, c in points]
+    assert pareto_indices(points) == pareto_indices(scaled)
+
+
+def test_pareto_handles_negative_and_zero_objectives() -> None:
+    points = [(0.0, 0.0), (-2.0, 1.0), (-1.0, 2.0), (1.0, -1.0)]
+    assert pareto_indices(points) == [0, 1, 3]

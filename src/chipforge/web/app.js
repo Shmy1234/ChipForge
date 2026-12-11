@@ -156,7 +156,35 @@ function showTip(event, text) {
 }
 const hideTip = () => { tip.hidden = true; };
 
-function dot(svg, p, i, cx, cy, r, cls, chartId) {
+function nextIndexFromKey(order, currentIdx, key) {
+  if (!order || order.length === 0) return null;
+  const pos = order.indexOf(currentIdx);
+  if (key === "Home") return order[0];
+  if (key === "End") return order[order.length - 1];
+  if (key === "ArrowRight" || key === "ArrowDown") {
+    return order[(pos < 0 ? 0 : pos + 1) % order.length];
+  }
+  if (key === "ArrowLeft" || key === "ArrowUp") {
+    return order[((pos < 0 ? 0 : pos) - 1 + order.length) % order.length];
+  }
+  return null;
+}
+
+function focusSelectedTarget(i, options) {
+  if (!options) return;
+  if (options.focusChart) {
+    const host = $(options.focusChart);
+    const target = host && host.querySelector ? host.querySelector(`[data-idx="${i}"]`) : null;
+    if (target && target.focus) target.focus();
+  }
+  if (options.focusTable) {
+    const table = $("table");
+    const row = table && table.querySelector ? table.querySelector(`tbody tr[data-idx="${i}"]`) : null;
+    if (row && row.focus) row.focus();
+  }
+}
+
+function dot(svg, p, i, cx, cy, r, cls, chartId, navOrder) {
   const d = svgEl("circle", {
     cx,
     cy,
@@ -172,7 +200,13 @@ function dot(svg, p, i, cx, cy, r, cls, chartId) {
   d.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      select(i);
+      select(i, { focusChart: chartId });
+      return;
+    }
+    const next = nextIndexFromKey(navOrder, i, e.key);
+    if (next !== null) {
+      e.preventDefault();
+      select(next, { focusChart: chartId });
     }
   });
   d.addEventListener("mousemove", (e) => showTip(e, `${name(p)}: ${fmt(p.cycles)} cyc`));
@@ -190,9 +224,10 @@ function drawScatter() {
   const [x0, x1] = pad(ext(state.x)), [y0, y1] = pad(ext(state.y));
   const xs = scale([x0, x1], [m.l, w - m.r]), ys = scale([y0, y1], [h - m.b, m.t]);
   const svg = frame($("scatter"), w, h, m, xs, ys, `${ax.label} (${ax.unit}, ${ax.evidence})`, `${ay.label} (${ay.unit}, ${ay.evidence})`, niceTicks(x0, x1), niceTicks(y0, y1));
-  const order = pts.map((p, i) => i).sort((a, b) => pts[a].on_front - pts[b].on_front);
-  for (const i of order) {
-    dot(svg, pts[i], i, xs(pts[i][state.x]), ys(pts[i][state.y]), radius(pts[i], pts), pts[i].on_front ? "front" : "rest", "scatter");
+  const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a][state.x] - pts[b][state.x]) || (pts[a][state.y] - pts[b][state.y]));
+  const drawOrder = pts.map((p, i) => i).sort((a, b) => pts[a].on_front - pts[b].on_front);
+  for (const i of drawOrder) {
+    dot(svg, pts[i], i, xs(pts[i][state.x]), ys(pts[i][state.y]), radius(pts[i], pts), pts[i].on_front ? "front" : "rest", "scatter", navOrder);
   }
 }
 
@@ -211,7 +246,8 @@ function drawRoofline() {
     svg.append(svgEl("text", { x: w - m.r - 2, y: ys(peak) - 3, "text-anchor": "end" }, `${peak} PEs`));
   }
   svg.append(svgEl("line", { x1: xs(xmin), y1: clipY(ys(bw * xmin)), x2: xs(peaks[peaks.length - 1] / bw), y2: ys(peaks[peaks.length - 1]), stroke: "var(--mod)", "stroke-width": 2 }));
-  pts.forEach((p, i) => dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4, p.on_front ? "front" : "rest", "roofline"));
+  const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].intensity_macs_per_byte - pts[b].intensity_macs_per_byte) || (pts[a].macs_per_cycle - pts[b].macs_per_cycle));
+  pts.forEach((p, i) => dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4, p.on_front ? "front" : "rest", "roofline", navOrder));
 }
 
 function activeCalibration() {
@@ -305,7 +341,8 @@ function drawCalibration() {
   const xs = scale([lo, hi], [m.l, w - m.r], true), ys = scale([lo, hi], [h - m.b, m.t], true);
   const svg = frame($("calibration"), w, h, m, xs, ys, "Simulated cycles", useCoarse ? "Coarse predicted cycles (modeled)" : "Predicted cycles (modeled)", logTicks(lo, hi), logTicks(lo, hi));
   svg.append(svgEl("line", { x1: xs(lo), y1: ys(lo), x2: xs(hi), y2: ys(hi), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
-  pts.forEach((p, i) => dot(svg, p, i, xs(p.cycles), ys(Math.max(lo, p[predKey])), 4, p.in_training ? "train" : "held", "calibration"));
+  const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].cycles - pts[b].cycles) || (pts[a][predKey] - pts[b][predKey]));
+  pts.forEach((p, i) => dot(svg, p, i, xs(p.cycles), ys(Math.max(lo, p[predKey])), 4, p.in_training ? "train" : "held", "calibration", navOrder));
   const key = el("p", { class: "hint" });
   key.append(el("span", { style: "color:var(--sim)" }, "Blue: training. "), el("span", { style: "color:var(--warn)" }, "Amber: held out."));
   $("calibration").append(key);
@@ -407,6 +444,7 @@ function drawTable() {
     head.append(th);
   }
   const body = el("tbody");
+  const navOrder = rows.map(([, idx]) => idx);
   for (const [p, i] of rows) {
     const tr = el("tr", {
       class: `${p.on_front ? "front" : ""}${i === state.selected ? " sel" : ""}`,
@@ -420,7 +458,15 @@ function drawTable() {
     tr.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        select(i);
+        select(i, { focusTable: true });
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+        const next = nextIndexFromKey(navOrder, i, e.key);
+        if (next !== null) {
+          e.preventDefault();
+          select(next, { focusTable: true });
+        }
       }
     });
     body.append(tr);
@@ -444,13 +490,14 @@ function drawAssumptions() {
   box.append(el("p", {}, `The workload is synthetic and dense-only. Model-driven front coverage: ${state.report.model_driven.status === "ran" ? pct(state.report.model_driven.coverage_of_exhaustive_front) : "not computed because the gate refused"}.${baselineText}`));
 }
 
-function select(i) {
+function select(i, options = null) {
   state.selected = i;
   drawScatter();
   drawRoofline();
   drawCalibration();
   drawDetail();
   drawTable();
+  focusSelectedTarget(i, options);
   announce(`Selected ${name(state.report.points[i])}.`);
 }
 
@@ -527,6 +574,7 @@ if (typeof globalThis !== "undefined") {
     niceTicks,
     logTicks,
     visibleRows,
+    nextIndexFromKey,
     activeCalibration,
     applyTheme,
     resetFilters,

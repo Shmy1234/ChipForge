@@ -1,7 +1,12 @@
 from dataclasses import dataclass
 from typing import Any
 
-from chipforge.arraysim import ArrayConfig, NetworkResult, simulate_network
+from chipforge.arraysim import (
+    DEFAULT_BYTES_PER_CYCLE,
+    ArrayConfig,
+    NetworkResult,
+    simulate_network,
+)
 from chipforge.costmodel import (
     Assumptions,
     CostModel,
@@ -167,6 +172,7 @@ def build_report(settings: ReportSettings = ReportSettings()) -> dict[str, Any]:
         "version": REPORT_VERSION,
         "seed": settings.seed,
         "workload": {"dims": list(DEFAULT_DIMS), "batch": settings.batch, "kind": "synthetic"},
+        "bytes_per_cycle": DEFAULT_BYTES_PER_CYCLE,
         "evidence": EVIDENCE,
         "assumptions": describe_assumptions(assumptions),
         "calibration": {

@@ -339,12 +339,17 @@ function drawRoofline() {
   const ymin = Math.min(...pts.map((p) => p.macs_per_cycle)) / 1.5, ymax = peaks[peaks.length - 1] * 1.3;
   const xs = scale([xmin, xmax], [m.l, w - m.r], true), ys = scale([ymin, ymax], [h - m.b, m.t], true);
   const svg = frame($("roofline"), w, h, m, xs, ys, "Arithmetic intensity (MACs / DRAM byte, modeled)", "MACs per cycle (simulated)", logTicks(xmin, xmax), logTicks(ymin, ymax));
-  const clipY = (v) => Math.max(m.t, Math.min(h - m.b, v));
+  const bwStart = Math.max(xmin, ymin / bw);
+  const bwEnd = Math.min(xmax, peaks[peaks.length - 1] / bw);
   for (const peak of peaks) {
-    svg.append(svgEl("line", { x1: xs(Math.max(xmin, peak / bw)), x2: w - m.r, y1: ys(peak), y2: ys(peak), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
+    const ridge = peak / bw;
+    const x1 = ridge <= xmax ? xs(Math.max(xmin, ridge)) : Math.max(m.l, w - m.r - 56);
+    svg.append(svgEl("line", { x1, x2: w - m.r, y1: ys(peak), y2: ys(peak), stroke: "var(--dim)", "stroke-dasharray": "4 4" }));
     svg.append(svgEl("text", { x: w - m.r - 2, y: ys(peak) - 3, "text-anchor": "end" }, `${peak} PEs`));
   }
-  svg.append(svgEl("line", { x1: xs(xmin), y1: clipY(ys(bw * xmin)), x2: xs(peaks[peaks.length - 1] / bw), y2: ys(peaks[peaks.length - 1]), stroke: "var(--mod)", "stroke-width": 2 }));
+  if (bwEnd > bwStart) {
+    svg.append(svgEl("line", { x1: xs(bwStart), y1: ys(bw * bwStart), x2: xs(bwEnd), y2: ys(bw * bwEnd), stroke: "var(--mod)", "stroke-width": 2 }));
+  }
   const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].intensity_macs_per_byte - pts[b].intensity_macs_per_byte) || (pts[a].macs_per_cycle - pts[b].macs_per_cycle));
   pts.forEach((p, i) => dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4, p.on_front ? "front" : "rest", "roofline", navOrder));
 }

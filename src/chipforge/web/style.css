@@ -61,7 +61,8 @@ main{padding:8px clamp(14px,3.5vw,40px) 40px;max-width:1440px;margin:0 auto}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}}
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
-.kpi .label{color:var(--muted);font-size:12.5px;display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kpi .label{color:var(--muted);font-size:12px;display:flex;gap:4px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kpi .label .badge{font-size:11px;padding:0 7px}
 .kpi .value{font-size:clamp(20px,2.4vw,25px);font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0 2px;line-height:1.15}
 .kpi .detail{color:var(--muted);font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
 .kpi.warn .value{color:var(--warn)}.kpi.ok .value{color:var(--accent)}

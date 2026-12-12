@@ -3,98 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light">
 <title>ChipForge design-space explorer</title>
 <style>:root {
-  color-scheme: dark;
-  --canvas: #101318;
-  --surface: #171b22;
-  --surface-raised: #20252e;
-  --surface-inset: #13171d;
-  --border: #2e3440;
-  --border-strong: #6d7684;
-  --grid: #272d37;
-  --axis: #6c7685;
-  --text: #f3f0ea;
-  --text-secondary: #c7c5c0;
-  --text-muted: #b0b3ba;
-  --accent: #d8a266;
-  --brand: #93aeff;
-  --on-brand: #0c1220;
-  --brand-subtle: #1c2436;
-  --sim: var(--brand);
-  --est: var(--accent);
-  --mod: #c8b2f2;
-  --success: #8dd3b3;
-  --warning: #eab676;
-  --danger: #ff9f96;
-  --dim: #929aa8;
-  --focus-ring: var(--brand);
-  --shadow: 0 10px 28px #0006;
-  --bg: var(--canvas);
-  --panel: var(--surface);
-  --panel2: var(--surface-raised);
-  --plot: var(--surface-inset);
-  --line: var(--border);
-  --control: var(--border-strong);
-  --muted: var(--text-muted);
-  --good: var(--success);
-  --bad: var(--danger);
-  --focus: var(--focus-ring);
+  color-scheme: light;
+  --bg: #eaece9;
+  --panel: #f7f8f5;
+  --panel2: #e1e7e2;
+  --plot: #f0f3ef;
+  --line: #c7cec7;
+  --control: #737e76;
+  --grid: #d6ded7;
+  --axis: #66776e;
+  --text: #252b2a;
+  --text-secondary: #354640;
+  --muted: #515d56;
+  --accent: #a64018;
+  --sim: #255e51;
+  --est: #874219;
+  --mod: #375969;
+  --good: #245b44;
+  --bad: #8e311b;
+  --dim: #66776e;
+  --focus: #176355;
+  --brand-subtle: #c3d7ca;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
-  --sans: Inter, "Segoe UI", system-ui, sans-serif;
-  --radius-sm: 6px;
-  --radius: 8px;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --canvas: #f6f3ec;
-  --surface: #fffdfa;
-  --surface-raised: #f0ebe1;
-  --surface-inset: #faf7f0;
-  --border: #d7cfc2;
-  --border-strong: #857a6d;
-  --grid: #e4dccf;
-  --axis: #7f7568;
-  --text: #1f1c18;
-  --text-secondary: #433d36;
-  --text-muted: #59524a;
-  --accent: #9a4d21;
-  --brand: #3157b7;
-  --on-brand: #ffffff;
-  --brand-subtle: #e9effc;
-  --sim: var(--brand);
-  --est: var(--accent);
-  --mod: #5e4484;
-  --success: #1b5e47;
-  --warning: #875015;
-  --danger: #9e2f2b;
-  --dim: #666d7a;
-  --focus-ring: var(--brand);
-  --shadow: 0 10px 28px #2e23161f;
-}
-
-@supports (color: oklch(0% 0 0)) {
-  :root {
-    --accent: oklch(75.9% 0.101 67.6);
-    --brand: oklch(76.2% 0.112 264.5);
-    --mod: oklch(79.4% 0.088 297.0);
-    --success: oklch(81.5% 0.086 164.0);
-    --danger: oklch(78.8% 0.108 24.0);
-  }
-  :root[data-theme="light"] {
-    --accent: oklch(50.7% 0.110 49.5);
-    --brand: oklch(48.5% 0.145 262.0);
-    --mod: oklch(44.0% 0.100 299.0);
-    --success: oklch(43.0% 0.085 162.0);
-    --danger: oklch(47.0% 0.140 25.0);
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) { color-scheme: light; }
+  --sans: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --radius-sm: 4px;
 }
 
 * { box-sizing: border-box; }
@@ -110,7 +46,7 @@ body {
 }
 
 h1, h2, h3, p, figure, dl { margin: 0; }
-h1 { font-size: clamp(2.1rem, 4.8vw, 3.65rem); line-height: 1.05; letter-spacing: -.045em; font-weight: 650; }
+h1 { font-size: clamp(2rem, 4.3vw, 3.45rem); line-height: 1.05; letter-spacing: -.045em; font-weight: 750; }
 h2 { font-size: 1.18rem; line-height: 1.28; letter-spacing: -.022em; font-weight: 650; }
 h3 { font-size: .95rem; font-weight: 650; }
 a { color: var(--sim); }
@@ -143,24 +79,25 @@ button, select, input[type="search"] { min-height: 40px; }
 }
 .skip:focus { transform: none; }
 
-.shell { width: min(100% - 88px, 1360px); margin-inline: auto; }
+.shell { width: min(calc(100% - 80px), 1360px); margin-inline: auto; }
 .masthead { border-bottom: 1px solid var(--line); background: var(--panel); }
-.masthead-inner { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 11px; font-weight: 700; letter-spacing: -.02em; }
+.masthead-inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px 22px; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: 1.24rem; font-weight: 750; letter-spacing: -.035em; }
 .chip-mark {
   width: 23px;
   height: 23px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: radial-gradient(circle, var(--accent) 1.1px, transparent 1.7px) center / 6px 6px;
+  border: 1px solid var(--sim);
+  background: radial-gradient(circle, var(--sim) 1.1px, transparent 1.7px) center / 6px 6px;
 }
-.masthead-actions { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.masthead-note { color: var(--muted); font: 500 .74rem/1.3 var(--mono); letter-spacing: .03em; }
+#benchNav { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+#benchNav a { display: flex; align-items: center; min-height: 42px; color: var(--text-secondary); font: 500 .82rem var(--mono); text-decoration: none; }
+#benchNav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+h2[id] { scroll-margin-block-start: 20px; }
 
 main { padding-bottom: 48px; }
-.intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; padding-block: 30px 24px; }
-.sub { margin-top: 10px; color: var(--muted); font-size: 1rem; max-width: 62ch; }
-.workload { max-width: 100%; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); }
+.intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; padding-block: 28px 24px; }
+.sub { margin-top: 6px; color: var(--muted); font-size: .98rem; }
+.workload { max-width: 100%; padding: 0 0 2px 14px; border-left: 2px solid var(--sim); }
 .meta, .badge, .workload dt, .config-control { font: 500 .72rem/1.45 var(--mono); letter-spacing: .04em; }
 .meta, .workload dt, .config-control { color: var(--muted); }
 .workload dd { margin: 3px 0 0; font: 500 .84rem/1.4 var(--mono); overflow-wrap: anywhere; }
@@ -173,9 +110,9 @@ main { padding-bottom: 48px; }
 .kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding-block: 16px;
+  padding-block: 18px;
   border-block: 1px solid var(--line);
-  margin-bottom: 24px;
+  margin: 24px 0 0;
 }
 .kpi {
   min-width: 0;
@@ -193,18 +130,15 @@ main { padding-bottom: 48px; }
 .kpi .detail { color: var(--muted); font-size: .77rem; line-height: 1.38; }
 
 .workspace, .diagnostics { display: grid; gap: 16px; }
-.workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+.workspace { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0; align-items: start; }
 .diagnostics { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; margin-top: 16px; }
 
-.panel {
-  min-width: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 20px;
-}
+.panel { min-width: 0; padding: 18px 0; }
+.inspector { padding-inline-end: 24px; }
+.plot { padding-inline-start: 24px; border-inline-start: 1px solid var(--line); }
+.diagnostics > .panel { border-top: 1px solid var(--line); }
 .plot { display: flex; flex-direction: column; }
-.plot .chart { flex: 1; display: flex; align-items: center; }
+.plot .chart { align-self: stretch; }
 .panel-head, .sens-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-bottom: 12px; }
 .controls { color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: .82rem; min-width: 0; }
 .controls label { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
@@ -218,15 +152,10 @@ main { padding-bottom: 48px; }
   border-radius: var(--radius-sm);
   padding: 5px 11px;
   font-size: .84rem;
-  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 .btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .btn:hover, select:hover, input[type="search"]:hover { border-color: var(--accent); }
-.btn:active:not(:disabled) { transform: scale(0.98); }
-.theme-toggle { font-family: var(--mono); font-size: .76rem; }
-.theme-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); flex-shrink: 0; }
-.theme-toggle[aria-pressed="true"] { background: var(--panel2); border-color: var(--accent); color: var(--text); }
-.theme-toggle[aria-pressed="true"] .theme-dot { background: var(--accent); border-color: var(--accent); }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .btn.active { background: var(--panel2); color: var(--accent); border-color: var(--accent); font-weight: 650; }
 
@@ -272,20 +201,20 @@ main { padding-bottom: 48px; }
   color: var(--text);
   border: 1px solid var(--control);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
   font: .75rem/1.4 var(--mono);
 }
 
 .config-control { display: block; margin-bottom: 4px; }
-#configSelect { width: 100%; font-family: var(--mono); }
+#configSelect { width: min(100%, 260px); font-family: var(--mono); }
 
 .array-figure {
-  margin-block: 14px;
-  padding: 10px 12px 9px;
+  margin-block: 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background:
-    radial-gradient(circle, var(--grid) 1px, transparent 1px) 0 0 / 12px 12px,
+    repeating-linear-gradient(0deg, transparent 0 19px, var(--grid) 19px 20px),
+    repeating-linear-gradient(90deg, transparent 0 19px, var(--grid) 19px 20px),
     var(--plot);
 }
 .array-head {
@@ -301,35 +230,38 @@ main { padding-bottom: 48px; }
 .array-tag {
   font: 500 .69rem/1.2 var(--mono);
   color: var(--muted);
-  border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: 4px;
-  padding: 2px 6px;
   white-space: nowrap;
 }
 .array-controls .btn {
-  min-height: 32px;
-  padding: 3px 8px;
+  min-height: 37px;
+  padding: 5px 12px;
   font: 500 .71rem/1.2 var(--mono);
 }
 .array-controls .btn[aria-disabled="true"] { color: var(--muted); cursor: default; }
-.array-controls .btn:active { transform: none; }
-.array-figure svg { display: block; width: 100%; height: 172px; color: var(--accent); }
+.array-controls .array-play, .array-controls .array-play[hidden] + .array-step:not([aria-disabled="true"]) {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.array-controls .array-play:hover, .array-controls .array-play[hidden] + .array-step:not([aria-disabled="true"]):hover {
+  background: #843314;
+}
+.array-figure svg { display: block; width: 100%; height: auto; max-height: 238px; color: var(--sim); }
 .array-figure text { fill: var(--muted); font: 10.5px var(--mono); }
 .array-figure .sram-box { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
 .array-figure .sram-label { fill: var(--text-secondary); font-weight: 500; }
 .array-figure .pe-frame { fill: none; stroke: var(--line); stroke-dasharray: 3 3; }
 .array-figure .flow { stroke: var(--sim); stroke-width: 1.2; fill: none; }
 .array-figure .flow-w { stroke: var(--accent); stroke-width: 1.2; fill: none; }
-.array-figure .cell { fill: var(--panel2); stroke: currentColor; stroke-width: .85; }
+.array-figure .cell { fill: #cbd9d0; stroke: currentColor; stroke-width: .85; }
 .array-figure .cell.unused { fill: none; stroke: var(--muted); stroke-dasharray: 1 1; }
 .array-figure .wave .cell { fill: var(--accent); stroke: var(--text); }
 .array-figure .accumulated .cell { fill: var(--brand-subtle); stroke: var(--sim); }
 .array-figure .output-path.complete { stroke: var(--accent); stroke-width: 2; }
 .array-figure figcaption, .array-description { color: var(--muted); font-size: .75rem; line-height: 1.4; }
-.array-figure figcaption { padding-top: 8px; border-top: 1px solid var(--line); }
+.array-figure figcaption { margin-top: 6px; }
 .array-figure figcaption strong, .array-description strong { display: block; color: var(--text-secondary); }
-.array-description { min-height: 4.2em; margin: 8px 0 0; }
+.array-description { min-height: 2.8em; margin: 8px 0 0; }
 
 .config-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 10px; }
 .config-metrics div { border-left: 1px solid var(--line); padding-left: 10px; min-width: 0; }
@@ -354,7 +286,9 @@ main { padding-bottom: 48px; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.configurations { margin-top: 16px; }
+.config-details { border-top: 1px solid var(--line); }
+.config-details summary { cursor: pointer; padding-block: 8px; color: var(--sim); font-size: .86rem; }
+.config-details a, .evidence a { display: inline-block; margin-block: 10px; font-size: .86rem; }
 .check { cursor: pointer; min-height: 40px; }
 .check input { accent-color: var(--accent); }
 input[type="search"] { width: 155px; }
@@ -400,10 +334,28 @@ thead th[aria-sort] { color: var(--text); }
 .unit { font-weight: 400; font-size: .71rem; color: var(--muted); font-family: var(--mono); }
 .row-marker { margin-inline-start: 6px; color: var(--accent); font-family: var(--sans); font-weight: 700; }
 
-.gate { background: var(--plot); border: 1px solid var(--line); border-left: 3px solid var(--good); border-radius: var(--radius-sm); padding: 11px 13px; color: var(--text); font-size: .83rem; line-height: 1.48; }
-.gate strong { display: block; color: var(--good); margin-bottom: 3px; }
-.gate p + p { margin-top: 4px; }
-.gate.refused { border-left-color: var(--bad); }
+.gate-bar {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: stretch;
+  background: var(--panel);
+  border-block: 1px solid var(--line);
+}
+.gate-header { display: grid; align-content: center; gap: 10px; padding: 11px 16px; }
+.gate {
+  display: grid;
+  gap: 2px 14px;
+  align-content: center;
+  height: 100%;
+  background: #e3eee6;
+  border-inline-start: 3px solid var(--good);
+  padding: 11px 14px;
+  font-size: .85rem;
+  line-height: 1.4;
+}
+.gate strong { color: var(--good); font: 600 .86rem/1.4 var(--mono); }
+.gate-split { color: var(--muted); }
+.gate.refused { background: #f3e4db; border-color: var(--bad); }
 .gate.refused strong { color: var(--bad); }
 .cal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 13px 0; }
 .stat-chip { padding-block: 6px; border-bottom: 1px solid var(--line); min-width: 0; }
@@ -427,44 +379,52 @@ thead th[aria-sort] { color: var(--text); }
 .evidence p { margin-top: 8px; color: var(--muted); font-size: .85rem; line-height: 1.55; max-width: 92ch; overflow-wrap: anywhere; }
 
 @media (max-width: 1080px) {
-  .shell { width: min(100% - 56px, 1360px); }
-  .workspace { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .shell { width: calc(100% - 48px); }
+  .inspector { padding-inline-end: 18px; }
+  .plot { padding-inline-start: 18px; }
 }
 
 @media (max-width: 820px) {
   .shell { width: calc(100% - 32px); }
-  .masthead-note { display: none; }
-  .intro { padding-block: 24px 18px; }
+  .intro { padding-block: 22px 18px; }
   .workspace, .diagnostics { grid-template-columns: minmax(0, 1fr); }
-  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
+  .inspector, .plot { padding-inline: 0; border-inline: 0; }
+  .plot { border-top: 1px solid var(--line); }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
   .kpi:nth-child(4) { padding-left: 0; border: 0; }
   .cal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .panel { padding: 15px; }
 }
 
-@media (max-width: 460px) {
-  .masthead-inner { min-height: 56px; }
-  .sub { font-size: .92rem; }
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: 12px; margin-bottom: 18px; }
+@media (max-width: 520px) {
+  .masthead-inner { display: grid; gap: 3px; padding-top: 11px; }
+  #benchNav { justify-content: space-between; gap: 4px 16px; }
+  .intro { gap: 12px; }
+  .gate-bar { grid-template-columns: minmax(0, 1fr); }
+  .gate-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 8px; }
+  .gate-header h2 { font-size: .98rem; }
+  .gate-header .btn { padding-inline: 8px; }
+  .gate { padding: 9px 12px; }
+  .inspector { padding-top: 14px; }
+  #configSelect { width: 100%; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi { padding-inline: 10px; }
   .kpi:nth-child(odd) { padding-left: 0; border: 0; }
   .kpi:nth-child(4) { padding-left: 10px; border-left: 1px solid var(--line); }
-  .kpi:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; }
-  .kpi:last-child .detail { grid-column: 1 / -1; }
-  .axis-controls label { flex: 1 1 110px; }
+  .kpi:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
+  .axis-controls { width: 100%; }
+  .axis-controls label { flex: 1 1 120px; }
   .axis-controls select { flex: 1; min-width: 0; }
-  .controls button, .controls select, .controls input[type="search"], .check, #configSelect, .array-controls .btn { min-height: 44px; }
-  .sens-wrap th, .sens-wrap td { padding: 7px 7px; font-size: .74rem; }
+  #benchNav a, .controls button, .controls select, .controls input[type="search"], .check, .seg .btn, #configSelect, .array-controls .btn, .config-details summary { min-height: 44px; }
+  .sens-wrap th, .sens-wrap td { padding: 7px; font-size: .74rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
-  .btn:active:not(:disabled) { transform: none; }
 }
 
 @media (forced-colors: active) {
-  .dot, .key-dot, .theme-dot { forced-color-adjust: none; fill: Canvas; stroke: CanvasText; border-color: CanvasText; }
-  .dot.front, .dot.held, .key-dot.front, .key-dot.held, .theme-toggle[aria-pressed="true"] .theme-dot { fill: CanvasText; background: CanvasText; }
+  .dot, .key-dot { forced-color-adjust: none; fill: Canvas; stroke: CanvasText; border-color: CanvasText; }
+  .dot.front, .dot.held, .key-dot.front, .key-dot.held { fill: CanvasText; background: CanvasText; }
   .dot.sel, .dot:focus-visible { stroke: Highlight; }
   .array-figure .cell { fill: Canvas; stroke: CanvasText; }
   .array-figure .accumulated .cell { stroke: Highlight; }
@@ -479,27 +439,44 @@ thead th[aria-sort] { color: var(--text); }
 <header class="masthead">
   <div class="shell masthead-inner">
     <div class="brand"><span class="chip-mark" aria-hidden="true"></span>ChipForge</div>
-    <div class="masthead-actions">
-      <span class="masthead-note">No silicon measurements</span>
-      <button type="button" id="themeToggle" class="btn theme-toggle" aria-pressed="false"><span class="theme-dot" aria-hidden="true"></span>Light theme</button>
-    </div>
+    <nav id="benchNav" aria-label="Dashboard sections">
+      <a href="#inspector-title">Array</a>
+      <a href="#scatter-title">Pareto</a>
+      <a href="#configurations-title">Results</a>
+      <a href="#calibration-title">Calibration</a>
+    </nav>
   </div>
 </header>
 <main id="main" class="shell" tabindex="-1">
   <header class="intro">
     <div>
       <h1>Design-space explorer</h1>
-      <p class="sub">Compare INT8 systolic-array configurations by cycles, area and energy.</p>
+      <p class="sub">INT8 systolic-array simulator</p>
     </div>
     <div id="workload" class="workload" hidden></div>
   </header>
   <div id="state" class="state" role="status">Loading report</div>
   <div id="app" hidden>
-    <section class="kpis" id="kpis" aria-label="Sweep summary"></section>
+    <section class="gate-bar" aria-labelledby="gate-title">
+      <div class="gate-header">
+        <h2 id="gate-title">Calibration gate</h2>
+        <div class="seg" role="group" aria-label="Calibration model variant">
+          <button type="button" id="calImproved" class="btn active" aria-pressed="true">Improved</button>
+          <button type="button" id="calCoarse" class="btn" aria-pressed="false">Coarse v1</button>
+        </div>
+      </div>
+      <div id="gate" role="status"></div>
+    </section>
     <div class="workspace">
+      <section class="panel inspector" aria-labelledby="inspector-title">
+        <div class="panel-head"><h2 id="inspector-title" tabindex="-1">Processing element array</h2></div>
+        <label class="config-control" for="configSelect">Selected configuration</label>
+        <select id="configSelect"></select>
+        <div id="detail"></div>
+      </section>
       <section class="panel plot" aria-labelledby="scatter-title">
         <div class="panel-head">
-          <h2 id="scatter-title">Configuration trade-offs</h2>
+          <h2 id="scatter-title" tabindex="-1">Pareto trade-offs</h2>
           <div class="controls axis-controls">
             <label>X <select id="xaxis" aria-label="X axis metric"></select></label>
             <label>Y <select id="yaxis" aria-label="Y axis metric"></select></label>
@@ -513,16 +490,11 @@ thead th[aria-sort] { color: var(--text); }
         <div id="scatter" class="chart"></div>
         <p class="hint">The Pareto front minimizes simulated cycles, estimated area and modeled energy. Larger markers indicate more scratchpad. Select a point or move with the arrow keys.</p>
       </section>
-      <aside class="panel inspector" aria-labelledby="inspector-title">
-        <div class="panel-head"><h2 id="inspector-title">Configuration inspector</h2></div>
-        <label class="config-control" for="configSelect">Selected configuration</label>
-        <select id="configSelect"></select>
-        <div id="detail"></div>
-      </aside>
     </div>
+    <section class="kpis" id="kpis" aria-label="Sweep summary"></section>
     <section class="panel configurations" aria-labelledby="configurations-title">
       <div class="panel-head">
-        <h2 id="configurations-title">All configurations</h2>
+        <h2 id="configurations-title" tabindex="-1">All configurations</h2>
         <div class="controls">
           <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
           <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
@@ -547,16 +519,9 @@ thead th[aria-sort] { color: var(--text); }
       </section>
       <section class="panel" aria-labelledby="calibration-title">
         <div class="panel-head">
-          <h2 id="calibration-title">Cost-model calibration</h2>
-          <div class="controls">
-            <div class="seg" role="group" aria-label="Calibration model variant">
-              <button type="button" id="calImproved" class="btn active" aria-pressed="true">Improved</button>
-              <button type="button" id="calCoarse" class="btn" aria-pressed="false">Coarse v1</button>
-            </div>
-            <span class="badge modeled">modeled</span>
-          </div>
+          <h2 id="calibration-title" tabindex="-1">Calibration diagnostics</h2>
+          <span class="badge modeled">modeled vs simulated</span>
         </div>
-        <div id="gate" role="status"></div>
         <div id="calStats" class="cal-stats"></div>
         <div class="chart-key" aria-label="Calibration plot legend">
           <span><i class="key-dot train"></i>Training</span>
@@ -589,7 +554,7 @@ thead th[aria-sort] { color: var(--text); }
 let disposeArray = () => {};
 
 function buildArrayDiagram(p, tile) {
-  const cell = Math.min(12, 118 / Math.max(p.rows, p.cols));
+  const cell = Math.min(34, 125 / p.rows, 160 / p.cols);
   const width = p.cols * cell, height = p.rows * cell;
   const x = (320 - width) / 2, y = 46 + (122 - height) / 2;
   const mid = y + height / 2;
@@ -631,9 +596,9 @@ function appendTileCells(svg, config, tile, { x, y, cell }) {
       const rect = svgEl("rect", {
         x: x + col * cell,
         y: y + row * cell,
-        width: cell * 0.76,
-        height: cell * 0.76,
-        rx: Math.max(1, cell / 7),
+        width: cell * 0.82,
+        height: cell * 0.82,
+        rx: 1,
         class: active ? "cell" : "cell unused",
       });
       (active ? diagonals[row + col] : svg).append(rect);
@@ -797,7 +762,6 @@ const COLUMNS = [
 ];
 const SENS_KEYS = ["by_residency", "by_scratch_bytes", "by_rows", "by_cols"];
 const COLUMN_KEYS = COLUMNS.map(([k]) => k);
-const THEME_KEY = "chipforge-theme";
 const DEFAULTS = {
   x: "area_au",
   y: "cycles",
@@ -807,7 +771,6 @@ const DEFAULTS = {
   sortDir: 1,
   calVariant: "improved",
   sensGroup: "by_residency",
-  theme: "dark",
 };
 const state = {
   report: null,
@@ -819,8 +782,6 @@ const state = {
   y: DEFAULTS.y,
   calVariant: DEFAULTS.calVariant,
   sensGroup: DEFAULTS.sensGroup,
-  theme: DEFAULTS.theme,
-  themeExplicit: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -855,37 +816,8 @@ function showError(message) {
   $("app").hidden = true;
 }
 
-function readStoredTheme() {
-  try {
-    const saved = window.localStorage ? window.localStorage.getItem(THEME_KEY) : null;
-    if (saved === "light" || saved === "dark") return saved;
-  } catch (e) {
-    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  }
-  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
-  return "dark";
-}
-
-function applyTheme(theme, persist = true, explicit = persist) {
-  state.theme = theme === "light" ? "light" : "dark";
-  if (explicit) state.themeExplicit = true;
-  document.documentElement.dataset.theme = state.theme;
-  const btn = $("themeToggle");
-  if (btn) {
-    btn.setAttribute("aria-pressed", state.theme === "light" ? "true" : "false");
-  }
-  if (persist) {
-    try {
-      if (window.localStorage) window.localStorage.setItem(THEME_KEY, state.theme);
-    } catch (e) {
-      return;
-    }
-  }
-}
-
 function serializeHashState(s) {
   const params = new URLSearchParams();
-  if (s.theme && (s.theme !== DEFAULTS.theme || s.themeExplicit)) params.set("theme", s.theme);
   if (s.x && s.x !== DEFAULTS.x) params.set("x", s.x);
   if (s.y && s.y !== DEFAULTS.y) params.set("y", s.y);
   if (s.frontOnly) params.set("front", "1");
@@ -907,8 +839,6 @@ function parseHashState(rawHash, points) {
   if (!cleaned) return {};
   const params = new URLSearchParams(cleaned);
   const out = {};
-  const theme = params.get("theme");
-  if (theme === "dark" || theme === "light") out.theme = theme;
   const x = params.get("x");
   if (x && Object.prototype.hasOwnProperty.call(AXES, x)) out.x = x;
   const y = params.get("y");
@@ -950,7 +880,6 @@ function syncHash() {
 
 function applyUrlState(rawHash, points) {
   const parsed = parseHashState(rawHash, points);
-  if (parsed.theme) applyTheme(parsed.theme, false, true);
   if (parsed.x) state.x = parsed.x;
   if (parsed.y) state.y = parsed.y;
   if (parsed.frontOnly !== undefined) state.frontOnly = parsed.frontOnly;
@@ -1125,7 +1054,7 @@ const radius = (p, all) => 4 + (2 * Math.log2(p.scratch_bytes / Math.min(...all.
 
 function drawScatter() {
   const pts = state.report.points, ax = AXES[state.x], ay = AXES[state.y];
-  const w = chartWidth("scatter", 808), h = w < 460 ? 296 : 446;
+  const w = chartWidth("scatter", 808), h = w < 460 ? 290 : 360;
   const m = { l: 69, r: 24, t: 23, b: 47 };
   const ext = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
   const pad = ([lo, hi]) => {
@@ -1249,24 +1178,33 @@ function drawSensitivity(c) {
 }
 
 
-function drawCalibration() {
-  const { points: pts, workload, bytes_per_cycle: bus, model_driven: ranking } = state.report;
+function usingBaseline() {
+  return state.calVariant === "coarse" && Boolean(state.report.calibration.baseline_coarse);
+}
+
+function drawGate() {
+  const { workload, bytes_per_cycle: bus, model_driven: ranking } = state.report;
   const c = activeCalibration();
-  const useCoarse = state.calVariant === "coarse" && Boolean(state.report.calibration.baseline_coarse);
+  const useCoarse = usingBaseline();
   syncCalButtons();
   const refused = c.gate === "refused";
   const prefix = useCoarse ? "Coarse v1 baseline" : "Partial-tile residency model";
   const aligned = workload.dims.slice(0, -1).every((width) => width % bus === 0);
-  const split = `${c.train_count} training, ${c.held_out_count} held out. ${aligned ? "Bus-aligned" : "Non-bus-aligned"} workload.`;
-  const summary = refused
-    ? `Held-out max error ${pct(c.held_out_max_error)} exceeds the ${pct(c.limit)} limit. Ranking is unavailable. ${split}`
-    : `Held-out max error ${pct(c.held_out_max_error)} is within the ${pct(c.limit)} limit. ${split}`;
+  const verdict = refused ? "refused" : "passed";
+  const summary = `Held-out max error ${pct(c.held_out_max_error)} ${refused ? "exceeds" : "is within"} the ${pct(c.limit)} limit.${refused ? " Ranking is unavailable." : ""}`;
+  const split = `Fit ${c.train_count} / holdout ${c.held_out_count} on a ${aligned ? "bus-aligned" : "non-bus-aligned"} workload.`;
+  const coverage = !refused && !useCoarse && ranking.status === "ran"
+    ? ` Front coverage ${pct(ranking.coverage_of_exhaustive_front)}.`
+    : "";
   const gate = el("div", { class: `gate ${refused ? "refused" : "pass"}` });
-  gate.append(el("strong", {}, `${prefix} ${refused ? "refused" : "passed"}`), el("p", {}, summary));
-  if (!refused && !useCoarse && ranking.status === "ran") {
-    gate.append(el("p", {}, `Model-driven front coverage: ${pct(ranking.coverage_of_exhaustive_front)}.`));
-  }
+  gate.append(el("strong", {}, `${prefix} ${verdict}`), el("p", {}, summary), el("p", { class: "gate-split" }, split + coverage));
   $("gate").replaceChildren(gate);
+}
+
+function drawCalibration() {
+  const pts = state.report.points;
+  const c = activeCalibration();
+  const useCoarse = usingBaseline();
   drawCalibrationStats(c);
   const predKey = useCoarse ? "coarse_predicted_cycles" : "predicted_cycles";
   const w = chartWidth("calibration", 560), h = w < 460 ? 278 : 300;
@@ -1328,6 +1266,15 @@ function drawDetail() {
   const p = state.report.points[state.selected], box = $("detail");
   if ($("configSelect")) $("configSelect").value = String(state.selected);
   const metrics = el("dl", { class: "config-metrics" });
+  const open = box.querySelector("details")?.open;
+  const c = activeCalibration();
+  const useCoarse = usingBaseline();
+  const predicted = useCoarse ? p.coarse_predicted_cycles : p.predicted_cycles;
+  const residual = predicted - p.cycles;
+  const ranking = c.gate === "refused"
+    ? "ranking unavailable"
+    : useCoarse ? "baseline comparison only"
+      : state.report.model_driven.status === "ran" ? (p.on_model_front ? "yes" : "no") : "ranking unavailable";
   for (const [label, value, unit, evidence] of [
     ["Cycles", fmt(p.cycles), "cycles", "simulated"],
     ["Area", fmt(p.area_au), "a.u.", "estimated"],
@@ -1343,11 +1290,11 @@ function drawDetail() {
   }
   const rows = [
     ["Pareto front", p.on_front ? "yes" : "no"],
-    ["Model-driven front", state.report.model_driven.status === "ran" ? (p.on_model_front ? "yes" : "no") : "ranking unavailable"],
+    ["Model-driven front", ranking],
     ["Compute / load cycles", `${fmt(p.compute_cycles)} / ${fmt(p.load_cycles)}`],
     ["Throughput (simulated)", `${fmt(p.throughput_per_kcycle, 1)} inf / 1k cyc`],
-    ["Predicted cycles (modeled)", fmt(p.predicted_cycles, 1)],
-    ["Residual / relative error", `${signed(p.cycle_residual ?? (p.predicted_cycles - p.cycles), 1)} cyc (${pct(p.cycle_relative_error ?? Math.abs(p.predicted_cycles - p.cycles) / p.cycles)})`],
+    ["Predicted cycles (modeled)", fmt(predicted, 1)],
+    ["Residual / relative error", `${signed(residual, 1)} cyc (${pct(Math.abs(residual) / p.cycles)})`],
     ["MACs / cycle", `${fmt(p.macs_per_cycle, 2)} of ${p.peak_macs_per_cycle}`],
     ["DRAM / SRAM bytes", `${fmt(p.dram_bytes)} / ${fmt(p.sram_bytes)}`],
     ["Weight residency", p.residency_regime || "unknown"],
@@ -1355,7 +1302,20 @@ function drawDetail() {
   ];
   const dl = el("dl", { class: "detail-list" });
   for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
-  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p, state.report.workload), metrics, dl);
+  const details = el("details", { class: "config-details" });
+  if (open) details.setAttribute("open", "");
+  details.append(el("summary", {}, "Configuration results"), dl);
+  const { workload, seed, bytes_per_cycle, assumptions } = state.report;
+  const result = JSON.stringify({
+    seed, workload, bytes_per_cycle, assumptions,
+    evidence: { cycles: "simulated", area_au: "estimated", energy_pj: "modeled" },
+    configuration: p,
+  }, null, 2);
+  details.append(el("a", {
+    download: `chipforge-${configId(p)}.json`,
+    href: `data:application/json;charset=utf-8,${encodeURIComponent(result)}`,
+  }, "Download configuration JSON"));
+  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p, workload), metrics, details);
 }
 
 function visibleRows() {
@@ -1464,6 +1424,7 @@ function drawAssumptions() {
   box.append(el("p", {}, `Cycles come from a cycle-stepped Python simulator with a memory bus of ${state.report.bytes_per_cycle} B/cycle. Area is a linear estimate in arbitrary units; energy uses uncalibrated per-operation constants. ${a.evidence}.`));
   const consts = Object.entries(a).filter(([k]) => k !== "evidence").map(([k, v]) => `${k} = ${v}`).join(", ");
   box.append(el("p", {}, consts));
+  box.append(el("a", { href: "report.json" }, "Open the sweep report JSON"));
   box.append(el("p", {}, "All results come from simulation or analytical models. Hardware measurements are unavailable."));
   const baselineText = cal.baseline_coarse
     ? ` Coarse v1 baseline held-out max error: ${pct(cal.baseline_coarse.held_out_max_error)} (${cal.baseline_coarse.gate}).`
@@ -1503,16 +1464,6 @@ function init() {
   const rawUrl = (typeof window !== "undefined" && window.location)
     ? (window.location.hash || window.location.search || "")
     : "";
-  const preUrl = parseHashState(rawUrl, null);
-  applyTheme(preUrl.theme || readStoredTheme(), false, Boolean(preUrl.theme));
-  const themeBtn = $("themeToggle");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      applyTheme(state.theme === "dark" ? "light" : "dark", true);
-      syncHash();
-      announce(`Switched to ${state.theme} theme.`);
-    });
-  }
   state.report = load();
   if (!state.report) return;
   for (const id of ["xaxis", "yaxis"]) {
@@ -1530,20 +1481,24 @@ function init() {
     configs.replaceChildren(...state.report.points.map((p, i) => el("option", { value: i }, name(p))));
     configs.addEventListener("change", () => select(Number(configs.value)));
   }
-  if ($("calImproved")) {
-    $("calImproved").addEventListener("click", () => {
-      state.calVariant = "improved";
+  for (const [id, variant] of [["calImproved", "improved"], ["calCoarse", "coarse"]]) {
+    $(id)?.addEventListener("click", () => {
+      state.calVariant = variant;
+      drawGate();
       drawCalibration();
+      drawDetail();
       syncHash();
     });
   }
-  if ($("calCoarse")) {
-    $("calCoarse").addEventListener("click", () => {
-      state.calVariant = "coarse";
-      drawCalibration();
-      syncHash();
-    });
-  }
+  $("benchNav")?.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const heading = $(link.hash.slice(1));
+    if (!heading || $("app").hidden) return;
+    event.preventDefault();
+    heading.focus();
+    heading.scrollIntoView({ block: "start" });
+  });
   if ($("sensGroup")) {
     $("sensGroup").addEventListener("change", (e) => {
       state.sensGroup = SENS_KEYS.includes(e.target.value) ? e.target.value : "by_residency";
@@ -1569,12 +1524,14 @@ function init() {
   $("app").hidden = false;
   drawKpis();
   drawAssumptions();
+  drawGate();
   select(state.selected, { sync: false });
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("hashchange", () => {
       if (!state.report) return;
       applyUrlState(window.location.hash, state.report.points);
       syncControlsFromState();
+      drawGate();
       select(state.selected, { sync: false });
     });
   }
@@ -1603,7 +1560,6 @@ if (typeof globalThis !== "undefined") {
     parseHashState,
     syncHash,
     activeCalibration,
-    applyTheme,
     resetFilters,
     select,
     load,

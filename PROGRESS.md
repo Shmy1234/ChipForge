@@ -4,6 +4,7 @@
 Desktop + CLI release on `work/release-readiness`: compare signed quantized inference with RTL vectors at rounding and saturation boundaries.
 
 ## Done
+- 2026-12-12: targeted desktop design fixes: clam theme from the project palette, left-aligned action row, empty state, window minimum size, screenshot at docs/images/desktop.png.
 - Round 1: upstream audit, requant RTL, boundary vectors, CLI `report`/`vectors`/`rtl-check`, standalone website retired.
 - Round 2: C99 reference + `c-check`, 8-lane MAC RTL, Tk desktop workbench, shared `workflow.py`.
 - Round 3: parameterized `pe_array.sv` checked at all 16 sweep shapes (rows and cols in 2, 4, 8, 16), with 8 tiles per shape from the arraysim schedule.

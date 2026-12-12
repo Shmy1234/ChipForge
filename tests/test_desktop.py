@@ -60,3 +60,14 @@ def test_workbench_buttons_write_report_and_surface_failure(tmp_path: Path, root
     bench.buttons[1].invoke()
     assert "compiler not found" in bench.log.get("1.0", "end")
     assert "failed (exit 3)" in bench.status.cget("text")
+
+
+def test_workbench_shows_empty_state_until_first_run(root: tk.Tk) -> None:
+    bench = Workbench(root, {"Fake": lambda: (0, ["done"])}, 7)
+    assert "Run design report" in bench.empty.cget("text")
+    assert bench.empty.winfo_manager() == "pack"
+    bench.run("Fake", lambda: (0, ["done"]))
+    assert bench.empty.winfo_manager() == ""
+    assert bench.log.winfo_manager() == "pack"
+    assert [button.pack_info()["side"] for button in bench.buttons] == ["left"]
+    assert root.minsize() == (640, 420)

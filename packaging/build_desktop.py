@@ -65,7 +65,9 @@ def add_documents(app: Path) -> None:
     shutil.copy(Path(sys.base_prefix) / "LICENSE.txt", licenses / "PYTHON-LICENSE.txt")
     tcl_licenses(licenses)
     (app / "ChipForge Desktop.cmd").write_text(
-        '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0chipforge.exe" desktop %*\r\n', encoding="ascii"
+        '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0chipforge.exe" desktop %*\r\n',
+        encoding="ascii",
+        newline="",
     )
 
 

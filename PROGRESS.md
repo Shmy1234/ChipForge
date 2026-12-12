@@ -10,7 +10,7 @@ Desktop + CLI release on `work/release-readiness`: compare signed quantized infe
 - Round 4: portable desktop ZIP (`packaging/build_desktop.py`, PyInstaller 6.22.3 in an isolated venv under artifacts/pkgenv) and an additive CI workflow `.github/workflows/chipforge-hardware.yml`.
 
 ## Verification (exact local runs, 2026-12-12)
-- ruff: pass. mypy strict: pass (30 files + packaging script). pytest: 111 passed.
+- ruff: pass. mypy strict: pass (31 files). pytest: 115 passed.
 - C (zig 0.13 cc): requant 484/484, mac 208/208.
 - RTL (Icarus 11.0 in WSL, simulated): requant 484/484, mac 208/208, array 8/8 tiles for each of the 16 shapes (2x2..16x16), outputs and cycles; exit 0.
 - Mutants caught: C without rounding fails 112/484 and 17/208. RTL MAC unsigned product fails 122/208. Array with broken A forwarding fails 7/8 at 8x16.
@@ -24,13 +24,10 @@ Desktop + CLI release on `work/release-readiness`: compare signed quantized infe
 - WSL: Icarus 11 from the Debian package, extracted under ignored artifacts/rtl; run `python3 -m chipforge rtl-check --iverilog "<dir>/iverilog -B<ivl dir>" --vvp <dir>/vvp` inside WSL. The Windows exe cannot call WSL binaries.
 - Native Windows fallback: install an Icarus Verilog 11+ Windows build and pass `--iverilog/--vvp`. Not tested here (no native build installed).
 
-## Gaps / blockers
-- `./verify` under Git Bash picks a WSL python without ruff; the checks above were run individually.
-- No Verilator/cocotb, no Yosys, no RTL load/DRAM timing. The ZIP is unsigned and has no installer.
-- AGENTS.md still says "planning" (protected, not edited).
+## Local release checks
 
-## Next gate
-Run the CI workflow on a pushed branch (needs owner approval), then add a Yosys area estimate for the PE array at the sweep sizes.
-
-## How to verify
-`.venv\Scripts\python -m pytest -q` ; `chipforge c-check --cc "zig cc"` ; `chipforge rtl-check` (WSL) ; `python packaging/build_desktop.py`
+- Yosys 0.23 in WSL ran `python3 scripts/synthesize.py` sequentially across 16 shapes. The 2x2 and 16x16 endpoints retained 160 and 12,032 register bits respectively. Generic counts only. Evidence is in `artifacts/synthesis/pe_array.json`.
+- The rebuilt ZIP passed `packaging/verify_desktop.ps1` with Zig 0.13, including vector export and both missing-tool exits. SHA-256 is `d2f395ad044d716d22f14f08e954833703c35e4cd112d5d825c8231d1d244c80`.
+- The retired HTML embedding, escaping and browser-opening checks no longer apply. The CLI suite covers report output, deterministic generation, seed handling, vectors and failures. Tk tests invoke actual workbench buttons and verify report creation and failure feedback. Linux CI uses Xvfb.
+- Use Git Bash explicitly on Windows. See README.md for prerequisites. Full verification against origin/main requires the protected-change label for the workflows and the earlier pyproject.toml change. No guard exceptions were added.
+- Hosted CI remains unrun. The ZIP is unsigned. Native Windows Icarus, RTL memory timing and physical implementation remain unvalidated.

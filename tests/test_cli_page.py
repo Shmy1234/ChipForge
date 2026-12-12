@@ -1,9 +1,12 @@
 import json
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
 from chipforge.cli import main
+from chipforge.vectors import resolve_tool
 
 
 def test_report_writes_json_and_labeled_summary(
@@ -67,3 +70,20 @@ def test_unknown_subcommand_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
         main(["demo"], {})
     assert exc_info.value.code == 2
+
+
+def test_empty_seed_uses_default(tmp_path: Path) -> None:
+    assert main(["report", "--out", str(tmp_path)], {"RANDOM_SEED": " "}) == 0
+    assert json.loads((tmp_path / "report.json").read_bytes())["seed"] == 1234
+
+
+def test_vectors_are_seeded(tmp_path: Path) -> None:
+    for seed in ("1", "2"):
+        assert main(["vectors", "--seed", seed, "--out", str(tmp_path / seed)], {}) == 0
+    assert (tmp_path / "1").read_bytes() != (tmp_path / "2").read_bytes()
+
+
+def test_tool_path_with_spaces(tmp_path: Path) -> None:
+    tool = tmp_path / "tool with spaces.exe"
+    shutil.copy(sys.executable, tool)
+    assert resolve_tool(str(tool), "compiler") == [str(tool)]

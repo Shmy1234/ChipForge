@@ -69,7 +69,7 @@ flowchart LR
     Reference --> Vectors
 ```
 
-Code is in [`src/chipforge`](src/chipforge): `arraysim`, `costmodel`, `pareto`, `report` (the sweep and calibration diagnostics), `vectors` and `rtl/` (requantizer RTL and testbench), `cli`. See the [architecture document](docs/architecture.md) for the planned C and RTL integration.
+Code is in [`src/chipforge`](src/chipforge): `arraysim`, `costmodel`, `pareto`, `report` (the sweep and calibration diagnostics), `vectors` and `rtl/` (requantizer RTL and testbench), `cli`. See the [architecture document](docs/architecture.md) for the architecture and integration plan.
 
 | Module | Responsibility |
 | --- | --- |
@@ -109,7 +109,7 @@ python scripts/guard.py docs
 python scripts/guard.py hygiene
 ```
 
-On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/lint, strict mypy, docs/hygiene guards and pytest. The recorded full run also passed diff and commit guards; see [PROGRESS.md](PROGRESS.md). Generated evidence is written to `artifacts/report/report.json`; its simulated, estimated and modeled labels are part of the report contract.
+On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/lint, strict mypy, docs/hygiene guards and pytest. Full verification also checks changes against the base branch. Protected paths require the repository label. See [PROGRESS.md](PROGRESS.md). Generated evidence is written to `artifacts/report/report.json`; its simulated, estimated and modeled labels are part of the report contract.
 
 ## Scope & Limitations
 
@@ -117,5 +117,20 @@ On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/
 - Calibration uses one seed and compares against the Python cycle-stepped simulator; RTL stalls and hardware memory latency are not yet modeled or measured.
 - Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. The RTL check also runs the output-stationary PE array at every sweep size (rows and cols in 2, 4, 8, 16; 16 shapes, 8 tiles each) and matches `arraysim` outputs and cycle counts.
 - Portable Windows desktop ZIP: `python packaging/build_desktop.py` (PyInstaller in an isolated venv) writes `artifacts/release/chipforge-desktop-<version>-win64.zip`. The ZIP includes LICENSE, README.txt and NOTICES.txt. The compiler and simulator are not bundled; see README.txt in the ZIP for the native and WSL setup. `chipforge desktop` opens a Tk workbench that runs the same report and checks. Scratchpad and DRAM load timing in RTL are pending.
-- Area and energy are placeholder models; there is no synthesis result.
-- The C runtime, RTL tile, cocotb test and multi-fidelity search remain planned.
+- Area and energy remain uncalibrated models. The separate Yosys sweep estimates generic resources only.
+
+## CPU-only verification
+
+Use Python 3.11+ with Tk, Git and a virtual environment named `.venv`. Install the project and development requirements as above. On Windows run `& "C:/Program Files/Git/bin/bash.exe" ./verify --fast` from PowerShell to select Git Bash explicitly. On headless Ubuntu install `python3-tk xvfb xauth` and run `xvfb-run -a ./verify --fast`. The Tk tests create real widgets and require a display. No GPU, FPGA or cloud service is required.
+
+For hardware checks install `gcc iverilog yosys` on Ubuntu. Run the following from the checkout with the environment active, including when using WSL.
+
+```sh
+chipforge c-check --cc gcc
+chipforge rtl-check
+python scripts/synthesize.py
+```
+
+The sequential Yosys sweep reads the checkout's PE RTL and runs hierarchy checks, process conversion, optimization and structural checks. It writes `artifacts/synthesis/pe_array.json` after all 16 shapes pass. Each PE has one signed 8x8 multiply with a 16-bit result and one 32-bit accumulator. Unused edge forwarding registers are optimized away. The checker expects the width-specific generic cell names emitted by Yosys 0.23. A different optimization or naming convention requires review. These counts provide no timing, physical area or power measurement.
+
+For a Windows x64 build install the current project and PyInstaller in a fresh Python 3.11 environment, run `python packaging/build_desktop.py`, then run `./packaging/verify_desktop.ps1` in PowerShell. Optionally pass `-Zig C:\tools\zig\zig.exe` to include the C check. The smoke test extracts into a temporary directory, restricts PATH and checks documents, sources, report, vectors and missing-tool exits.

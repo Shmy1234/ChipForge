@@ -1,5 +1,6 @@
 import argparse
 import tkinter as tk
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -33,17 +34,29 @@ def test_describe_marks_failures() -> None:
     assert describe("x", 4, ["bad"]).startswith("== x: exit 4")
 
 
-def test_workbench_runs_action_and_logs() -> None:
+@pytest.fixture(scope="module")
+def root() -> Iterator[tk.Tk]:
+    window = tk.Tk()
+    window.withdraw()
     try:
-        root = tk.Tk()
-    except tk.TclError:
-        pytest.skip("no display")
-    root.withdraw()
-    try:
-        bench = Workbench(root, {"Fake": lambda: (0, ["done"])}, 7)
-        assert bench.run("Fake", lambda: (0, ["done"])) == "== Fake: ok\ndone\n"
-        assert "done" in bench.log.get("1.0", "end")
-        assert bench.status.cget("text") == "Fake: ok"
-        assert root.title() == "ChipForge workbench (seed 7)"
+        yield window
     finally:
-        root.destroy()
+        window.destroy()
+
+
+def test_workbench_runs_action_and_logs(root: tk.Tk) -> None:
+    bench = Workbench(root, {"Fake": lambda: (0, ["done"])}, 7)
+    assert bench.run("Fake", lambda: (0, ["done"])) == "== Fake: ok\ndone\n"
+    assert "done" in bench.log.get("1.0", "end")
+    assert bench.status.cget("text") == "Fake: ok"
+    assert root.title() == "ChipForge workbench (seed 7)"
+
+
+def test_workbench_buttons_write_report_and_surface_failure(tmp_path: Path, root: tk.Tk) -> None:
+    bench = Workbench(root, build_actions(tmp_path, 7, tools()), 7)
+    bench.buttons[0].invoke()
+    assert (tmp_path / "report/report.json").is_file()
+    assert "simulated configs: 48" in bench.log.get("1.0", "end")
+    bench.buttons[1].invoke()
+    assert "compiler not found" in bench.log.get("1.0", "end")
+    assert "failed (exit 3)" in bench.status.cget("text")

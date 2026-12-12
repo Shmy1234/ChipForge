@@ -1,3 +1,4 @@
+import os
 import random
 import shlex
 import shutil
@@ -139,7 +140,9 @@ def write_lines(lines: list[str], path: Path) -> Path:
 
 
 def resolve_tool(command: str, role: str) -> list[str]:
-    parts = shlex.split(command)
+    if Path(command).is_absolute() and shutil.which(command):
+        return [command]
+    parts = shlex.split(command.replace("\\", "/") if os.name == "nt" else command)
     if not parts or shutil.which(parts[0]) is None:
         raise RtlToolMissingError(f"{role} not found: {command}")
     return parts

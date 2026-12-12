@@ -17,11 +17,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: sudo apt-get update && sudo apt-get install -y iverilog gcc
+      - run: sudo apt-get update && sudo apt-get install -y iverilog gcc yosys xvfb xauth
       - run: python -m pip install -r requirements-dev.txt -e .
-      - run: python -m pytest -q
+      - run: xvfb-run -a python -m pytest -q
       - run: chipforge c-check --cc gcc --out artifacts/c
       - run: chipforge rtl-check --out artifacts/rtl
+
+      - run: python scripts/synthesize.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generic-pe-estimates
+          path: artifacts/synthesis/pe_array.json
 
   desktop-zip:
     runs-on: windows-2022
@@ -34,11 +40,7 @@ jobs:
       - run: python -m pip install pyinstaller .
       - run: python packaging/build_desktop.py
       - shell: pwsh
-        run: |
-          $zip = Get-Item artifacts/release/*.zip
-          Expand-Archive $zip.FullName -DestinationPath $env:RUNNER_TEMP/unpack
-          & "$env:RUNNER_TEMP/unpack/chipforge/chipforge.exe" report --out $env:RUNNER_TEMP/out
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+        run: ./packaging/verify_desktop.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: chipforge-desktop-win64

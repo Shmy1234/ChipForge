@@ -708,6 +708,23 @@ test("manual array steps expose the tile stages and reset to the static frame", 
   assert.equal(step.getAttribute("aria-disabled"), "false");
 });
 
+test("an explicit dark theme survives sharing into a light browser", () => {
+  const reportText = JSON.stringify(makeSampleReport());
+  const author = bootDashboard(reportText, { prefersLight: true });
+  author.elements.get("themeToggle").dispatch("click");
+  const guest = bootDashboard(reportText, { prefersLight: true, hash: author.win.location.hash });
+  assert.equal(guest.doc.documentElement.dataset.theme, "dark");
+});
+
+test("a malformed configuration shows an actionable report error", () => {
+  const report = makeSampleReport();
+  report.points[0] = null;
+  const { elements } = bootDashboard(JSON.stringify(report));
+  assert.equal(elements.get("app").hidden, true);
+  assert.equal(elements.get("state").getAttribute("role"), "alert");
+  assert.match(elements.get("state").textContent, /invalid dimensions or metrics/);
+});
+
 test("error state exposes alert role and recovery guidance", () => {
   const { elements } = bootDashboard("{invalid");
   assert.equal(elements.get("state").getAttribute("role"), "alert");

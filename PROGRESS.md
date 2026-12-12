@@ -4,26 +4,33 @@
 Desktop + CLI release on `work/release-readiness`: compare signed quantized inference with RTL vectors at rounding and saturation boundaries.
 
 ## Done
-- Round 1: upstream audit (`docs/upstream-audit.md`), requant RTL, boundary vectors, CLI `report`/`vectors`/`rtl-check`, standalone website retired.
-- Round 2: C99 reference (`src/chipforge/c/`), clocked 8-lane MAC RTL (`mac_requant.sv`) plus MAC vectors, `chipforge c-check`, Tk desktop workbench (`chipforge desktop`), shared `workflow.py`. The wheel ships the C and RTL sources.
-- Round 3: 4x4 output-stationary `pe_array.sv` with skewed-schedule tile vectors from `arraysim`. `rtl-check` now also runs `array`.
+- Round 1: upstream audit, requant RTL, boundary vectors, CLI `report`/`vectors`/`rtl-check`, standalone website retired.
+- Round 2: C99 reference + `c-check`, 8-lane MAC RTL, Tk desktop workbench, shared `workflow.py`.
+- Round 3: parameterized `pe_array.sv` checked at all 16 sweep shapes (rows and cols in 2, 4, 8, 16), with 8 tiles per shape from the arraysim schedule.
+- Round 4: portable desktop ZIP (`packaging/build_desktop.py`, PyInstaller 6.22.3 in an isolated venv under artifacts/pkgenv) and an additive CI workflow `.github/workflows/chipforge-hardware.yml`.
 
 ## Verification (exact local runs, 2026-12-12)
-- ruff format/check: pass. mypy strict: pass (29 files). pytest: 109 passed (includes the Tk workbench test).
-- `chipforge c-check --cc "zig cc"` (zig 0.13.0 under ignored artifacts/tools): C requant 484/484, C mac 208/208, exit 0.
-- `chipforge rtl-check` in WSL with Icarus 11.0 (simulated): RTL requant 484/484, RTL mac 208/208, RTL array 27/27 tiles (outputs and cycles), exit 0.
-- Mutants caught: C without rounding fails 112/484 requant and 17/208 MAC. RTL MAC with an unsigned product fails 122/208. PE array with broken A forwarding fails 22/27.
-- Wheel in a fresh venv, run outside the checkout: report ok; c-check 484/484 and 208/208. The workbench ran all 3 actions in Tk and reported a missing tool as exit 3.
-- Missing tools: c-check and rtl-check exit 3 with a clear message. Desktop without Tk exits 3 and the CLI still works.
+- ruff: pass. mypy strict: pass (30 files + packaging script). pytest: 111 passed.
+- C (zig 0.13 cc): requant 484/484, mac 208/208.
+- RTL (Icarus 11.0 in WSL, simulated): requant 484/484, mac 208/208, array 8/8 tiles for each of the 16 shapes (2x2..16x16), outputs and cycles; exit 0.
+- Mutants caught: C without rounding fails 112/484 and 17/208. RTL MAC unsigned product fails 122/208. Array with broken A forwarding fails 7/8 at 8x16.
+- ZIP `artifacts/release/chipforge-desktop-0.1.0-win64.zip` (about 10 MB, 25 MB unpacked). Clean unpack into a fresh temp folder with a minimal PATH:
+  - `report` exit 0; `c-check --cc "zig cc"` 484/484 and 208/208, exit 0; missing iverilog and a missing cc each exit 3.
+  - `chipforge.exe desktop` opens the window "ChipForge workbench (seed 1234)".
+  - The ZIP contains LICENSE, README.txt, NOTICES.txt, the Python and Tk licenses, and the packaged C/RTL sources.
+- The CI workflow has not run (no pushes or hosted runs in this task).
+
+## Simulator paths
+- WSL: Icarus 11 from the Debian package, extracted under ignored artifacts/rtl; run `python3 -m chipforge rtl-check --iverilog "<dir>/iverilog -B<ivl dir>" --vvp <dir>/vvp` inside WSL. The Windows exe cannot call WSL binaries.
+- Native Windows fallback: install an Icarus Verilog 11+ Windows build and pass `--iverilog/--vvp`. Not tested here (no native build installed).
 
 ## Gaps / blockers
-- Icarus runs only in WSL here (Debian package extracted). No native Windows iverilog.
-- `./verify` under Git Bash picks a WSL python without ruff. The checks above were run individually with .venv.
-- Not built yet: array sizes other than 4x4 in RTL, load/DRAM timing in RTL, Verilator/cocotb, Yosys synthesis, CI workflow (protected path), desktop packaging (installer).
+- `./verify` under Git Bash picks a WSL python without ruff; the checks above were run individually.
+- No Verilator/cocotb, no Yosys, no RTL load/DRAM timing. The ZIP is unsigned and has no installer.
 - AGENTS.md still says "planning" (protected, not edited).
 
 ## Next gate
-Parameterize the RTL check over array sizes from the report sweep (2..16), then add a CI workflow (protected, needs approval) and a desktop installer.
+Run the CI workflow on a pushed branch (needs owner approval), then add a Yosys area estimate for the PE array at the sweep sizes.
 
 ## How to verify
-`.venv\Scripts\python -m pytest -q` ; `chipforge c-check --cc "zig cc"` ; `chipforge rtl-check` ; `chipforge desktop`
+`.venv\Scripts\python -m pytest -q` ; `chipforge c-check --cc "zig cc"` ; `chipforge rtl-check` (WSL) ; `python packaging/build_desktop.py`

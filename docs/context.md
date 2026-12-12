@@ -45,7 +45,7 @@ Embedded inference requires tradeoffs among arithmetic, memory traffic, latency 
 ## Key risks
 - Hosted Verilator/Yosys support is not yet verified.
 - Cost models may misrank designs without calibration.
-- Local status (2026-12-12): the C reference and the RTL (Icarus 11, simulated) both pass 484/484 requant and 208/208 MAC vectors bit-exact. A 4x4 PE-array RTL matches arraysim outputs and cycles on 27/27 tiles. The Tk desktop workbench runs the report and the checks. Pending: Verilator/cocotb, Yosys, CI, desktop installer. Audit: `docs/upstream-audit.md`.
+- Local status (2026-12-12): the C reference and the RTL (Icarus 11, simulated) both pass 484/484 requant and 208/208 MAC vectors bit-exact. The PE-array RTL matches arraysim outputs and cycles at all 16 sweep sizes (2..16). The portable Windows desktop ZIP passes a clean unpack test. An additive CI workflow is written but has not run. Pending: Verilator/cocotb, Yosys, RTL load timing, native Windows simulator. Audit: `docs/upstream-audit.md`.
 ## Open questions for the owner
 - Which small quantized workloads and accelerator configurations define the first release?
 - Which permitted hosted runner and fallback support RTL simulation and optional synthesis?

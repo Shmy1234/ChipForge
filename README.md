@@ -6,7 +6,7 @@ ChipForge couples a cycle-stepped INT8 systolic-array simulator to a held-out ca
 **Python 3.11+ / standard-library runtime / static JavaScript dashboard / research prototype**
 **Sahil Regonda ([Shmy1234](https://github.com/Shmy1234))** ? [Architecture](docs/architecture.md) ? [Walkthrough](docs/video-notes.md) ? [Verification record](PROGRESS.md)
 
-![ChipForge dark dashboard: Pareto trade-offs, linked configuration inspector, roofline and calibration](docs/images/dashboard-desktop-dark.png)
+![ChipForge drafting bench dashboard: calibration gate, PE array and Pareto trade-offs side by side](docs/images/dashboard-desktop-dark.png)
 
 ## Headline Performance & Verification Metrics
 
@@ -31,7 +31,7 @@ The improved closed-form model accounts for partial-tile operand volumes and scr
 | --- | --- | --- |
 | Python checks | 91 tests passed; format, lint and strict types passed | `./verify --fast` |
 | Dashboard unit checks | 15/15 passed | `node --test tests/test_dashboard.mjs` |
-| Browser accessibility and layout | 0 console errors, 0 horizontal overflow, 0 axe violations at 1440px dark/light and 375px dark | Recorded manual Playwright + axe run in [PROGRESS.md](PROGRESS.md) |
+| Browser accessibility and layout | 0 console errors, 0 horizontal overflow, 0 axe violations at 1440px dark/light and 375px dark on the v4 dashboard; v5 recheck: 0 console errors and 0 horizontal overflow at 1440, 1024 and 390px | Recorded manual Playwright + axe run in [PROGRESS.md](PROGRESS.md) |
 
 The non-bus-aligned experiment uses the same report API with explicit dimensions:
 
@@ -44,7 +44,7 @@ python -c "from chipforge.report import ReportSettings, build_report; import jso
 - **Hardware and memory co-design.** Output-stationary accumulation, partial tiles, scratchpad residency and DRAM/SRAM traffic expose why a larger array does not automatically win. The sweep covers rows/columns `{2, 4, 8, 16}` and scratchpads `{128, 256, 512}` B.
 - **Calibration is an admission policy.** Fit two coefficients on 12 configurations, evaluate 36 held-out points, and block model-driven ranking above 10% max error. Residuals include max, mean, P95, MAE, RMSE and R2, with sensitivity by residency, scratchpad, rows and columns.
 - **An explicit accuracy/cost boundary.** Exhaustive simulation provides the reference front; analytic ranking reports front coverage. Zero residual on the bus-aligned workload is explained by bus rounding, with a non-aligned workload exposing non-zero error.
-- **Inspectability across the stack.** Scatter, roofline, table and conceptual array playback share selection state; keyboard navigation, reduced-motion behavior, dark/light themes and URL hash state make the reasoning explorable.
+- **Inspectability across the stack.** Scatter, roofline, table and conceptual array playback share selection state; keyboard navigation, reduced-motion behavior and URL hash state make the reasoning explorable.
 
 ## System Architecture
 
@@ -93,13 +93,13 @@ Python 3.11+; no runtime dependencies. For an isolated environment, run `python 
 1. Select `2x2 / 128 B`, then `8x16 / 128 B`: follow the linked inspector, roofline and table.
 2. Press **Play flow**, **Step flow** and **Reset flow** to explore the output-stationary array illustration, explicitly labeled **Conceptual / Not RTL**.
 3. Filter to **Pareto front only**, sort energy, then switch calibration from **Improved** to **Coarse v1**: ranking becomes unavailable when the gate refuses the model.
-4. Toggle light theme and share the URL hash to preserve the view.
+4. Share the URL hash to preserve the selected configuration, axes, filters and calibration variant.
 
 `--no-open` skips the browser; `--out DIR` changes the generated destination; `--seed N` overrides `RANDOM_SEED` (default `1234`). The demo takes about a second and rewrites `dashboard/`. The older probe is `python scratch_probe.py`.
 
-| Desktop light theme | Mobile, 375px |
+| Calibration gate refusing Coarse v1 | Mobile, 390px |
 | --- | --- |
-| ![ChipForge light dashboard](docs/images/dashboard-desktop-light.png) | ![ChipForge mobile dashboard](docs/images/dashboard-mobile.png) |
+| ![ChipForge with the coarse v1 baseline refused by the calibration gate](docs/images/dashboard-desktop-light.png) | ![ChipForge mobile dashboard](docs/images/dashboard-mobile.png) |
 
 ## Verification & Reproducibility
 

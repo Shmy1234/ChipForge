@@ -22,12 +22,12 @@ Add `--no-open` to generate `dashboard/index.html` and `dashboard/report.json` w
 
 ## Click path at 1440 px
 
-1. Open `dashboard/index.html` at 1440 px in dark theme (default). Point out the synthetic workload header (`16 / 24 / 10 MLP | batch 8 | seed 1234`, `8 B/cycle memory bus`) and the five KPI tiles.
-2. In Configuration trade-offs, show the Area vs Cycles scatter plot with Pareto front points highlighted. Click a smaller Pareto config such as `2x2 / 128 B` and then `8x16 / 128 B` (or switch `#configSelect`) to show the linked inspector, table row, roofline, and calibration plot stay in sync.
-3. In Configuration inspector, click `Play flow` on the conceptual output-stationary PE array diagram (explicitly labeled `Conceptual / Not RTL`). Let it advance through `Inputs ready`, `Accumulate`, and `Tile complete`, or use `Step flow` and `Reset flow` to explain how one first-layer output tile moves across the array while keeping partial sums local.
-4. Scroll to All configurations, toggle `Pareto front only`, and click a column header (for example `Energy pJ`) to show the lowest-energy Pareto point (`4x16 / 512 B`).
-5. Scroll to Roofline and Cost-model calibration. Point out the Improved partial-tile residency model passing the 10% gate, then click `Coarse v1` to show the coarse full-tile baseline failing the gate (`refused`, ranking unavailable) and inspect the held-out sensitivity table by residency and scratchpad size.
-6. Optionally click `Light theme` in the header to show the light theme and the URL hash persisting view state.
+1. Open `dashboard/index.html` at 1440 px. Point out the synthetic workload header (`16 / 24 / 10 MLP | batch 8 | seed 1234`, `8 B/cycle memory bus`) and the Calibration gate bar showing the Improved model passing the 10% gate.
+2. With the Processing element array on the left, show in Pareto trade-offs the Area vs Cycles scatter plot with Pareto front points highlighted. Click a smaller Pareto config such as `2x2 / 128 B` and then `8x16 / 128 B` (or switch `#configSelect`) to show the linked inspector, table row, roofline, and calibration plot stay in sync.
+3. In Processing element array, click `Play flow` on the conceptual output-stationary PE array diagram (explicitly labeled `Conceptual / Not RTL`). Let it advance through `Inputs ready`, `Accumulate`, and `Tile complete`, or use `Step flow` and `Reset flow` to explain how one first-layer output tile moves across the array while keeping partial sums local.
+4. Scroll past the sweep summary to All configurations, toggle `Pareto front only`, and click a column header (for example `Energy pJ`) to show the lowest-energy Pareto point (`4x16 / 512 B`).
+5. Click `Coarse v1` in the Calibration gate bar to show the coarse full-tile baseline failing the gate (`refused`, ranking unavailable in the array panel), then scroll to Roofline and Calibration diagnostics to inspect the held-out sensitivity table by residency and scratchpad size.
+6. Optionally copy the URL to show the hash persisting the selected configuration and calibration variant.
 
 ## Numbers to say on camera
 

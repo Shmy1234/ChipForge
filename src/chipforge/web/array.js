@@ -3,7 +3,7 @@
 let disposeArray = () => {};
 
 function buildArrayDiagram(p, tile) {
-  const cell = Math.min(12, 118 / Math.max(p.rows, p.cols));
+  const cell = Math.min(34, 125 / p.rows, 160 / p.cols);
   const width = p.cols * cell, height = p.rows * cell;
   const x = (320 - width) / 2, y = 46 + (122 - height) / 2;
   const mid = y + height / 2;
@@ -45,9 +45,9 @@ function appendTileCells(svg, config, tile, { x, y, cell }) {
       const rect = svgEl("rect", {
         x: x + col * cell,
         y: y + row * cell,
-        width: cell * 0.76,
-        height: cell * 0.76,
-        rx: Math.max(1, cell / 7),
+        width: cell * 0.82,
+        height: cell * 0.82,
+        rx: 1,
         class: active ? "cell" : "cell unused",
       });
       (active ? diagonals[row + col] : svg).append(rect);

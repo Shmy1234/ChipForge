@@ -321,7 +321,6 @@ function makeSampleReport() {
 function bootDashboard(reportText, options = {}) {
   const ids = [
     "liveStatus",
-    "themeToggle",
     "workload",
     "state",
     "app",
@@ -429,14 +428,15 @@ function bootDashboard(reportText, options = {}) {
 
 test("dashboard assets have valid JS syntax and required HTML/CSS landmarks", () => {
   assert.doesNotThrow(() => new vm.Script(APP_SRC, { filename: "app.js" }));
-  assert.match(HTML_SRC, /id="themeToggle"/);
+  assert.doesNotMatch(HTML_SRC, /id="themeToggle"/);
   assert.match(HTML_SRC, /id="scatter"/);
   assert.match(HTML_SRC, /id="roofline"/);
   assert.match(HTML_SRC, /id="calibration"/);
   assert.match(HTML_SRC, /id="sensitivity"/);
   assert.match(HTML_SRC, /id="table"/);
   assert.match(HTML_SRC, /id="empty"/);
-  assert.match(CSS_SRC, /:root\[data-theme="light"\]/);
+  assert.match(CSS_SRC, /color-scheme: light;/);
+  assert.doesNotMatch(CSS_SRC, /prefers-color-scheme/);
   assert.match(CSS_SRC, /overflow-x:\s*clip/);
 });
 
@@ -507,8 +507,8 @@ test("error states render safely on invalid JSON, empty points, or missing point
   }
 });
 
-test("calibration variant toggle, sensitivity group switch and theme toggle work", () => {
-  const { elements, api, doc, storage } = bootDashboard(JSON.stringify(makeSampleReport()));
+test("calibration variant toggle, sensitivity group switch and ranking refusal stay in sync", () => {
+  const { elements, api } = bootDashboard(JSON.stringify(makeSampleReport()));
   assert.match(elements.get("gate").textContent, /passed/);
   assert.equal(elements.get("calImproved").getAttribute("aria-pressed"), "true");
 
@@ -522,11 +522,9 @@ test("calibration variant toggle, sensitivity group switch and theme toggle work
   sensSelect.dispatch("change");
   assert.match(elements.get("sensitivity").textContent, /256 B/);
 
-  assert.equal(doc.documentElement.dataset.theme, "dark");
-  elements.get("themeToggle").dispatch("click");
-  assert.equal(doc.documentElement.dataset.theme, "light");
-  assert.equal(storage.get("chipforge-theme"), "light");
-  assert.equal(elements.get("themeToggle").getAttribute("aria-pressed"), "true");
+  assert.match(elements.get("detail").textContent, /Model-driven frontranking unavailable/);
+  elements.get("calImproved").dispatch("click");
+  assert.doesNotMatch(elements.get("detail").textContent, /ranking unavailable/);
 });
 
 test("keyboard navigation moves selection and preserves focus in charts and table", () => {
@@ -568,13 +566,12 @@ test("keyboard navigation moves selection and preserves focus in charts and tabl
   assert.equal(api.state.selected, firstIdx);
 });
 
-test("URL hash persists and restores theme, axes, filters, sort, calibration and selection", () => {
+test("URL hash persists and restores axes, filters, sort, calibration and selection", () => {
   const initialHash = "#theme=light&x=energy_pj&y=throughput_per_kcycle&front=1&q=4x8&sort=area_au%3Adesc&cal=coarse&sens=by_rows&sel=4x8-256";
-  const { elements, api, doc, win } = bootDashboard(JSON.stringify(makeSampleReport()), {
+  const { elements, api, win } = bootDashboard(JSON.stringify(makeSampleReport()), {
     hash: initialHash,
     protocol: "https:",
   });
-  assert.equal(doc.documentElement.dataset.theme, "light");
   assert.equal(api.state.x, "energy_pj");
   assert.equal(api.state.y, "throughput_per_kcycle");
   assert.equal(api.state.frontOnly, true);
@@ -592,7 +589,6 @@ test("URL hash persists and restores theme, axes, filters, sort, calibration and
 
   win.location.hash = "#theme=dark&sel=2x2-128&front=0&q=";
   win.dispatch("hashchange");
-  assert.equal(doc.documentElement.dataset.theme, "dark");
   assert.equal(api.state.selected, 0);
   assert.equal(api.state.frontOnly, false);
   assert.equal(api.state.filter, "");
@@ -602,7 +598,6 @@ test("URL hash parser safely ignores invalid or unknown parameters", () => {
   const { api } = bootDashboard(JSON.stringify(makeSampleReport()), {
     hash: "#theme=neon&x=bogus&y=nope&sort=unknown:sideways&cal=magic&sens=fake&sel=99x99-1",
   });
-  assert.equal(api.state.theme, "dark");
   assert.equal(api.state.x, "area_au");
   assert.equal(api.state.y, "cycles");
   assert.deepEqual([...api.state.sort], ["cycles", 1]);
@@ -708,12 +703,13 @@ test("manual array steps expose the tile stages and reset to the static frame", 
   assert.equal(step.getAttribute("aria-disabled"), "false");
 });
 
-test("an explicit dark theme survives sharing into a light browser", () => {
+test("legacy theme settings are ignored while shared configuration stays intact", () => {
   const reportText = JSON.stringify(makeSampleReport());
-  const author = bootDashboard(reportText, { prefersLight: true });
-  author.elements.get("themeToggle").dispatch("click");
-  const guest = bootDashboard(reportText, { prefersLight: true, hash: author.win.location.hash });
-  assert.equal(guest.doc.documentElement.dataset.theme, "dark");
+  const guest = bootDashboard(reportText, { hash: "#theme=dark&sel=2x2-128", storage: { "chipforge-theme": "light" } });
+  assert.equal(guest.doc.documentElement.dataset.theme, undefined);
+  assert.equal(guest.api.state.selected, 0);
+  guest.api.syncHash();
+  assert.equal(guest.win.location.hash, "#sel=2x2-128");
 });
 
 test("a malformed configuration shows an actionable report error", () => {

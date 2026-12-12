@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light">
 <title>ChipForge design-space explorer</title>
 <style>/*STYLE*/</style>
 </head>
@@ -13,27 +13,44 @@
 <header class="masthead">
   <div class="shell masthead-inner">
     <div class="brand"><span class="chip-mark" aria-hidden="true"></span>ChipForge</div>
-    <div class="masthead-actions">
-      <span class="masthead-note">No silicon measurements</span>
-      <button type="button" id="themeToggle" class="btn theme-toggle" aria-pressed="false"><span class="theme-dot" aria-hidden="true"></span>Light theme</button>
-    </div>
+    <nav id="benchNav" aria-label="Dashboard sections">
+      <a href="#inspector-title">Array</a>
+      <a href="#scatter-title">Pareto</a>
+      <a href="#configurations-title">Results</a>
+      <a href="#calibration-title">Calibration</a>
+    </nav>
   </div>
 </header>
 <main id="main" class="shell" tabindex="-1">
   <header class="intro">
     <div>
       <h1>Design-space explorer</h1>
-      <p class="sub">Compare INT8 systolic-array configurations by cycles, area and energy.</p>
+      <p class="sub">INT8 systolic-array simulator</p>
     </div>
     <div id="workload" class="workload" hidden></div>
   </header>
   <div id="state" class="state" role="status">Loading report</div>
   <div id="app" hidden>
-    <section class="kpis" id="kpis" aria-label="Sweep summary"></section>
+    <section class="gate-bar" aria-labelledby="gate-title">
+      <div class="gate-header">
+        <h2 id="gate-title">Calibration gate</h2>
+        <div class="seg" role="group" aria-label="Calibration model variant">
+          <button type="button" id="calImproved" class="btn active" aria-pressed="true">Improved</button>
+          <button type="button" id="calCoarse" class="btn" aria-pressed="false">Coarse v1</button>
+        </div>
+      </div>
+      <div id="gate" role="status"></div>
+    </section>
     <div class="workspace">
+      <section class="panel inspector" aria-labelledby="inspector-title">
+        <div class="panel-head"><h2 id="inspector-title" tabindex="-1">Processing element array</h2></div>
+        <label class="config-control" for="configSelect">Selected configuration</label>
+        <select id="configSelect"></select>
+        <div id="detail"></div>
+      </section>
       <section class="panel plot" aria-labelledby="scatter-title">
         <div class="panel-head">
-          <h2 id="scatter-title">Configuration trade-offs</h2>
+          <h2 id="scatter-title" tabindex="-1">Pareto trade-offs</h2>
           <div class="controls axis-controls">
             <label>X <select id="xaxis" aria-label="X axis metric"></select></label>
             <label>Y <select id="yaxis" aria-label="Y axis metric"></select></label>
@@ -47,16 +64,11 @@
         <div id="scatter" class="chart"></div>
         <p class="hint">The Pareto front minimizes simulated cycles, estimated area and modeled energy. Larger markers indicate more scratchpad. Select a point or move with the arrow keys.</p>
       </section>
-      <aside class="panel inspector" aria-labelledby="inspector-title">
-        <div class="panel-head"><h2 id="inspector-title">Configuration inspector</h2></div>
-        <label class="config-control" for="configSelect">Selected configuration</label>
-        <select id="configSelect"></select>
-        <div id="detail"></div>
-      </aside>
     </div>
+    <section class="kpis" id="kpis" aria-label="Sweep summary"></section>
     <section class="panel configurations" aria-labelledby="configurations-title">
       <div class="panel-head">
-        <h2 id="configurations-title">All configurations</h2>
+        <h2 id="configurations-title" tabindex="-1">All configurations</h2>
         <div class="controls">
           <label class="check"><input type="checkbox" id="frontOnly"> Pareto front only</label>
           <label>Filter <input type="search" id="filter" placeholder="e.g. 8x8"></label>
@@ -81,16 +93,9 @@
       </section>
       <section class="panel" aria-labelledby="calibration-title">
         <div class="panel-head">
-          <h2 id="calibration-title">Cost-model calibration</h2>
-          <div class="controls">
-            <div class="seg" role="group" aria-label="Calibration model variant">
-              <button type="button" id="calImproved" class="btn active" aria-pressed="true">Improved</button>
-              <button type="button" id="calCoarse" class="btn" aria-pressed="false">Coarse v1</button>
-            </div>
-            <span class="badge modeled">modeled</span>
-          </div>
+          <h2 id="calibration-title" tabindex="-1">Calibration diagnostics</h2>
+          <span class="badge modeled">modeled vs simulated</span>
         </div>
-        <div id="gate" role="status"></div>
         <div id="calStats" class="cal-stats"></div>
         <div class="chart-key" aria-label="Calibration plot legend">
           <span><i class="key-dot train"></i>Training</span>

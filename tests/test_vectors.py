@@ -2,16 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from chipforge.checks import package_files, parse_result, run_rtl_check
 from chipforge.quant import INT8_MAX, INT8_MIN, INT32_MAX, INT32_MIN, requantize
-from chipforge.vectors import (
-    RtlToolMissingError,
-    Vector,
-    boundary_vectors,
-    format_vector,
-    parse_rtl_result,
-    rtl_sources,
-    run_rtl_check,
-)
+from chipforge.vectors import RtlToolMissingError, Vector, boundary_vectors, format_vector
 
 
 def test_vectors_match_reference_and_cover_boundaries() -> None:
@@ -38,21 +31,21 @@ def test_format_vector_uses_twos_complement_hex() -> None:
     assert line == "ffffffff 00000003 01 1 fe"
 
 
-def test_parse_rtl_result() -> None:
-    assert parse_rtl_result("x\nRESULT total=5 mismatches=0\n") == (5, 0)
+def test_parse_result() -> None:
+    assert parse_result("x\nRESULT total=5 mismatches=0\n") == (5, 0)
     with pytest.raises(ValueError, match="no RESULT"):
-        parse_rtl_result("garbage")
+        parse_result("garbage")
 
 
 def test_rtl_sources_are_packaged() -> None:
-    for source in rtl_sources():
+    for source in package_files("rtl", ("requant.sv", "requant_tb.sv", "mac_requant.sv")):
         assert source.exists()
         assert source.suffix == ".sv"
 
 
 def test_missing_simulator_is_reported(tmp_path: Path) -> None:
-    with pytest.raises(RtlToolMissingError, match="iverilog"):
-        run_rtl_check(tmp_path, 1, iverilog=str(tmp_path / "nope"), vvp=str(tmp_path / "nope"))
+    with pytest.raises(RtlToolMissingError, match="simulator"):
+        run_rtl_check(tmp_path, 1, str(tmp_path / "nope"), str(tmp_path / "nope"))
 
 
 def test_bounds_are_int32() -> None:

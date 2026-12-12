@@ -56,6 +56,13 @@ def test_rtl_check_reports_missing_simulator(
     assert "simulator not found" in capsys.readouterr().err
 
 
+def test_c_check_reports_missing_compiler(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["c-check", "--out", str(tmp_path), "--cc", "no-such-cc"], {}) == 3
+    assert "compiler not found" in capsys.readouterr().err
+
+
 def test_unknown_subcommand_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
         main(["demo"], {})

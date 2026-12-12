@@ -1,17 +1,16 @@
 import random
-import re
 import shlex
 import shutil
-import subprocess
 from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 
 from chipforge.errors import ChipForgeError
 from chipforge.quant import INT8_MAX, INT8_MIN, INT32_MAX, INT32_MIN, MAX_SHIFT, requantize
 
 RANDOM_VECTORS = 160
-RESULT_PATTERN = re.compile(r"RESULT total=(\d+) mismatches=(\d+)")
+MAC_LANES = 8
+MAC_RANDOM_VECTORS = 96
+MAC_SPAN = MAC_LANES * 128 * 128
 
 
 class RtlToolMissingError(ChipForgeError):
@@ -73,40 +72,71 @@ def format_vector(v: Vector) -> str:
 
 
 def write_vectors(vectors: list[Vector], path: Path) -> Path:
+    return write_lines([format_vector(v) for v in vectors], path)
+
+
+@dataclass(frozen=True, slots=True)
+class MacVector:
+    a: tuple[int, ...]
+    b: tuple[int, ...]
+    bias: int
+    multiplier: int
+    shift: int
+    relu: bool
+    expected: int
+
+
+MacCase = tuple[tuple[int, ...], tuple[int, ...], int, int, int]
+
+
+def make_mac_vector(case: MacCase, relu: bool) -> MacVector:
+    a, b, bias, multiplier, shift = case
+    acc = sum(x * y for x, y in zip(a, b, strict=True)) + bias
+    return MacVector(a, b, bias, multiplier, shift, relu, requantize(acc, multiplier, shift, relu))
+
+
+def mac_edge_cases() -> list[MacCase]:
+    low = (INT8_MIN,) * MAC_LANES
+    high = (INT8_MAX,) * MAC_LANES
+    alternating = tuple(INT8_MIN if i % 2 else INT8_MAX for i in range(MAC_LANES))
+    return [
+        (low, low, 0, 1, 1),
+        (low, low, INT32_MAX - MAC_SPAN, 1, 1),
+        (low, high, INT32_MIN + MAC_SPAN, INT32_MAX, MAX_SHIFT),
+        (high, high, INT32_MIN, 1, 31),
+        (alternating, high, 0, 1 << 20, 24),
+        (high, alternating, 1, 1, 1),
+        (low, (1,) * MAC_LANES, 1023, 1, 8),
+        (low, (1,) * MAC_LANES, 1024 + 128, 1, 8),
+    ]
+
+
+def mac_vectors(seed: int) -> list[MacVector]:
+    rng = random.Random(seed)
+    cases = mac_edge_cases()
+    for _ in range(MAC_RANDOM_VECTORS):
+        a = tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(MAC_LANES))
+        b = tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(MAC_LANES))
+        cases.append(
+            (a, b, rng.randint(-(1 << 16), 1 << 16), rng.randint(1, 1 << 16), rng.randint(8, 24))
+        )
+    return [make_mac_vector(c, relu) for c in cases for relu in (False, True)]
+
+
+def format_mac_vector(v: MacVector) -> str:
+    lanes = " ".join(f"{x & 0xFF:02x}" for x in v.a + v.b)
+    tail = f"{v.bias & 0xFFFFFFFF:08x} {v.multiplier:08x} {v.shift:02x} {int(v.relu)}"
+    return f"{lanes} {tail} {v.expected & 0xFF:02x}"
+
+
+def write_lines(lines: list[str], path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(format_vector(v) + "\n" for v in vectors), encoding="ascii")
+    path.write_text("".join(line + "\n" for line in lines), encoding="ascii")
     return path
 
 
-def rtl_sources() -> list[Path]:
-    root = resources.files("chipforge") / "rtl"
-    return [Path(str(root / name)) for name in ("requant.sv", "requant_tb.sv")]
-
-
-def parse_rtl_result(output: str) -> tuple[int, int]:
-    match = RESULT_PATTERN.search(output)
-    if match is None:
-        raise ValueError("no RESULT line in simulator output")
-    return int(match.group(1)), int(match.group(2))
-
-
-def resolve_tool(command: str) -> list[str]:
+def resolve_tool(command: str, role: str) -> list[str]:
     parts = shlex.split(command)
     if not parts or shutil.which(parts[0]) is None:
-        raise RtlToolMissingError(f"simulator not found: {command} (install iverilog >= 11)")
+        raise RtlToolMissingError(f"{role} not found: {command}")
     return parts
-
-
-def run_rtl_check(out: Path, seed: int, iverilog: str, vvp: str) -> tuple[int, int, str]:
-    compiler = resolve_tool(iverilog)
-    runner = resolve_tool(vvp)
-    out.mkdir(parents=True, exist_ok=True)
-    vectors = write_vectors(boundary_vectors(seed), out / "requant_vectors.hex")
-    image = out / "requant.vvp"
-    sources = [str(p) for p in rtl_sources()]
-    subprocess.run([*compiler, "-g2012", "-o", str(image), *sources], check=True)
-    run = subprocess.run(
-        [*runner, str(image), f"+vectors={vectors}"], check=True, capture_output=True, text=True
-    )
-    total, bad = parse_rtl_result(run.stdout)
-    return total, bad, run.stdout

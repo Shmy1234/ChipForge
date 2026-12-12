@@ -3,25 +3,26 @@
 ## Current goal
 Desktop + CLI release on `work/release-readiness`: compare signed quantized inference with RTL vectors at rounding and saturation boundaries.
 
-## Done this session
-- Upstream audit: `docs/upstream-audit.md` (gemmini benchmark, OpenROAD defer, cocotb defer).
-- Signed requantizer RTL and testbench are packaged in `src/chipforge/rtl/`. `src/chipforge/vectors.py` builds 484 seeded boundary vectors (tie rounding for both signs, int8 and int32 extremes, ReLU).
-- CLI: `chipforge report` (report.json + labeled summary), `chipforge vectors`, `chipforge rtl-check` (exit 3 if the simulator is missing, 4 on a mismatch).
-- Retired the standalone website (dashboard/, web assets, page.py, node tests, website design and walkthrough docs, screenshots). Its evidence is still available from `chipforge report`.
-- The wheel ships the RTL assets (pyproject package-data; the user authorized this protected-path edit).
+## Done
+- Round 1: upstream audit (`docs/upstream-audit.md`), requant RTL, boundary vectors, CLI `report`/`vectors`/`rtl-check`, standalone website retired.
+- Round 2: C99 reference (`src/chipforge/c/`), clocked 8-lane MAC RTL (`mac_requant.sv`) plus MAC vectors, `chipforge c-check`, Tk desktop workbench (`chipforge desktop`), shared `workflow.py`. The wheel ships the C and RTL sources.
 
-## Verification (exact local runs)
-- ruff format/check: pass. mypy strict: pass (24 files). pytest: 95 passed.
-- Icarus Verilog 11.0 (Debian package extracted into ignored artifacts/rtl, run in WSL): 484/484 vectors bit-exact (simulated). A mutant without the rounding term fails 112/484.
-- Wheel built, installed into a fresh venv, and run outside the checkout: `chipforge report` works, both RTL sources resolve, and `rtl-check` without iverilog exits 3 with a clear message.
+## Verification (exact local runs, 2026-12-12)
+- ruff format/check: pass. mypy strict: pass (29 files). pytest: 106 passed (includes the Tk workbench test).
+- `chipforge c-check --cc "zig cc"` (zig 0.13.0 under ignored artifacts/tools): C requant 484/484, C mac 208/208, exit 0.
+- `chipforge rtl-check` in WSL with Icarus 11.0 (simulated): RTL requant 484/484, RTL mac 208/208, exit 0.
+- Mutants caught: C without rounding fails 112/484 requant and 17/208 MAC. RTL MAC with an unsigned product fails 122/208.
+- Wheel in a fresh venv, run outside the checkout: report ok; c-check 484/484 and 208/208. The workbench ran all 3 actions in Tk and reported a missing tool as exit 3.
+- Missing tools: c-check and rtl-check exit 3 with a clear message. Desktop without Tk exits 3 and the CLI still works.
 
 ## Gaps / blockers
-- `./verify` under Git Bash resolves a WSL python that lacks ruff. The checks above were run individually with .venv.
-- No C runtime, MAC-array RTL, Verilator, cocotb or Yosys yet. The desktop shell is not started.
-- AGENTS.md still says "planning"; it is protected and was not edited.
+- Icarus runs only in WSL here (Debian package extracted). No native Windows iverilog.
+- `./verify` under Git Bash picks a WSL python without ruff. The checks above were run individually with .venv.
+- Not built yet: PE-array RTL with cycle agreement, Verilator/cocotb, Yosys synthesis, CI workflow (protected path), desktop packaging (installer).
+- AGENTS.md still says "planning" (protected, not edited).
 
 ## Next gate
-Add the C reference runtime with the same requantize contract and check it against the vectors file. Then add the desktop shell around report/rtl-check.
+Build the PE-array RTL (rows x cols of `mac_requant`) and compare outputs and cycles against `arraysim` on small fixtures.
 
 ## How to verify
-`.venv\Scripts\python -m pytest -q` ; `.venv\Scripts\python -m chipforge rtl-check --iverilog iverilog --vvp vvp`
+`.venv\Scripts\python -m pytest -q` ; `chipforge c-check --cc "zig cc"` ; `chipforge rtl-check` ; `chipforge desktop`

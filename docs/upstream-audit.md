@@ -17,3 +17,9 @@ Sources: cached metadata in `../.plans/build/upstream/*.json` plus the upstream 
 - `chipforge vectors` writes vectors. `chipforge rtl-check` compiles the packaged RTL and testbench with `iverilog -g2012`, runs `vvp`, and parses `RESULT total= mismatches=`. Exit codes: 0 pass, 3 simulator missing, 4 mismatch or simulator failure.
 - Unit tests cover vector determinism, coverage of half-way ties for both signs, int8/int32 extremes, the hex format, packaged sources, and a missing simulator.
 - Simulator evidence: Icarus 11.0 (Debian package extracted under ignored `artifacts/`, run in WSL) passes 484/484. A mutant without the rounding term fails 112/484.
+
+## Round 2 additions
+- C reference `src/chipforge/c/cf_ref.c` uses the same contract with an explicit floor shift, so it does not depend on implementation-defined `>>` of negative values. `cf_check requant|mac FILE` prints `RESULT`.
+- MAC vectors: 8 int8 lanes, an int32 bias, then requantization (208 vectors, including all -128 lanes and int32 bias extremes). RTL `mac_requant.sv` is a clocked accumulator that feeds `requant`.
+- Desktop: a Tk workbench (`chipforge desktop`) runs the report, C and RTL checks. It reuses `workflow.py`, so the CLI and desktop share one code path.
+- Mutants: C without the rounding term fails 112/484 requant and 17/208 MAC. RTL MAC with an unsigned product extension fails 122/208.

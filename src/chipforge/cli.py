@@ -1,19 +1,16 @@
 import argparse
-import json
+import importlib
 import os
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from chipforge.errors import ChipForgeError, ConfigError
-from chipforge.report import ReportSettings, build_report
-from chipforge.vectors import RtlToolMissingError, boundary_vectors, run_rtl_check, write_vectors
+from chipforge.vectors import boundary_vectors, write_vectors
+from chipforge.workflow import EXIT_TOOL_MISSING, run_check, write_report
 
 DEFAULT_SEED = 1234
 EXIT_CONFIG_ERROR = 2
-EXIT_TOOL_MISSING = 3
-EXIT_MISMATCH = 4
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -23,13 +20,26 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     report.add_argument("--out", default="artifacts/report", help="output directory")
     vectors = commands.add_parser("vectors", help="write signed requantization boundary vectors")
     vectors.add_argument("--out", default="artifacts/rtl/requant_vectors.hex", help="output file")
-    rtl = commands.add_parser("rtl-check", help="compare the RTL requantizer with the reference")
+    rtl = commands.add_parser(
+        "rtl-check", help="simulate RTL requant and MAC against the reference"
+    )
     rtl.add_argument("--out", default="artifacts/rtl", help="work directory")
-    rtl.add_argument("--iverilog", default="iverilog", help="iverilog command")
-    rtl.add_argument("--vvp", default="vvp", help="vvp command")
-    for sub in (report, vectors, rtl):
+    add_tool_args(rtl)
+    c_check = commands.add_parser("c-check", help="compile and run the C reference on the vectors")
+    c_check.add_argument("--out", default="artifacts/c", help="work directory")
+    add_tool_args(c_check)
+    desktop = commands.add_parser("desktop", help="open the desktop workbench")
+    desktop.add_argument("--out", default="artifacts", help="work directory")
+    add_tool_args(desktop)
+    for sub in (report, vectors, rtl, c_check, desktop):
         sub.add_argument("--seed", type=int, default=None, help="override RANDOM_SEED")
     return parser.parse_args(argv)
+
+
+def add_tool_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--iverilog", default="iverilog", help="iverilog command")
+    parser.add_argument("--vvp", default="vvp", help="vvp command")
+    parser.add_argument("--cc", default="cc", help="C compiler command")
 
 
 def resolve_seed(cli_seed: int | None, environ: Mapping[str, str]) -> int:
@@ -44,43 +54,25 @@ def resolve_seed(cli_seed: int | None, environ: Mapping[str, str]) -> int:
         raise ConfigError(f"invalid RANDOM_SEED: {raw!r}") from None
 
 
-def summarize(report: dict[str, object]) -> list[str]:
-    points = report["points"]
-    calibration = report["calibration"]
-    if not isinstance(points, list) or not isinstance(calibration, dict):
-        raise ConfigError("malformed report")
-    front = sum(1 for p in points if p["on_front"])
-    return [
-        f"simulated configs: {len(points)}",
-        f"simulated Pareto front: {front}/{len(points)}",
-        f"calibration gate: {calibration['gate']} "
-        f"(modeled held-out max error {calibration['held_out_max_error']:.1%})",
-    ]
-
-
 def command_report(out: Path, seed: int) -> int:
-    report = build_report(ReportSettings(seed=seed))
-    out.mkdir(parents=True, exist_ok=True)
-    target = out / "report.json"
-    target.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print("\n".join(summarize(report)))
-    print(f"wrote {target}")
+    print("\n".join(write_report(out, seed)))
     return 0
 
 
-def command_rtl(args: argparse.Namespace, seed: int) -> int:
+def open_desktop(out: Path, seed: int, args: argparse.Namespace) -> int:
     try:
-        total, bad, output = run_rtl_check(Path(args.out), seed, args.iverilog, args.vvp)
-    except RtlToolMissingError as exc:
-        print(f"chipforge: {exc}", file=sys.stderr)
+        desktop = importlib.import_module("chipforge.desktop")
+    except ModuleNotFoundError as exc:
+        print(f"chipforge: desktop needs Tk ({exc}); CLI commands still work", file=sys.stderr)
         return EXIT_TOOL_MISSING
-    except subprocess.CalledProcessError as exc:
-        print(f"chipforge: simulator failed: {exc}", file=sys.stderr)
-        return EXIT_MISMATCH
-    if bad:
-        print(output, file=sys.stderr)
-    print(f"RTL simulation vs reference: {total - bad}/{total} vectors bit-exact")
-    return EXIT_MISMATCH if bad else 0
+    code: int = desktop.launch(out, seed, args)
+    return code
+
+
+def command_check(engine: str, args: argparse.Namespace, seed: int) -> int:
+    code, lines = run_check(engine, Path(args.out), seed, args)
+    print("\n".join(lines), file=sys.stderr if code == EXIT_TOOL_MISSING else sys.stdout)
+    return code
 
 
 def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.environ) -> int:
@@ -93,7 +85,9 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] = os.envi
             path = write_vectors(boundary_vectors(seed), Path(args.out))
             print(f"wrote {path}")
             return 0
-        return command_rtl(args, seed)
+        if args.command == "desktop":
+            return open_desktop(Path(args.out), seed, args)
+        return command_check("c" if args.command == "c-check" else "rtl", args, seed)
     except ChipForgeError as exc:
         print(f"chipforge: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR

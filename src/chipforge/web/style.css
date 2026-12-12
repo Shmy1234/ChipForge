@@ -285,11 +285,12 @@ main { padding-bottom: 48px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   margin-bottom: 6px;
 }
 .array-title { font: 500 .73rem/1.3 var(--mono); color: var(--text-secondary); letter-spacing: .03em; white-space: nowrap; }
-.array-controls { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.array-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .array-tag {
   font: 500 .69rem/1.2 var(--mono);
   color: var(--muted);
@@ -299,11 +300,13 @@ main { padding-bottom: 48px; }
   padding: 2px 6px;
   white-space: nowrap;
 }
-.array-play {
-  min-height: 28px;
+.array-controls .btn {
+  min-height: 32px;
   padding: 3px 8px;
   font: 500 .71rem/1.2 var(--mono);
 }
+.array-controls .btn[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.array-controls .btn:active { transform: none; }
 .array-figure svg { display: block; width: 100%; height: 172px; color: var(--accent); }
 .array-figure text { fill: var(--muted); font: 10.5px var(--mono); }
 .array-figure .sram-box { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
@@ -311,10 +314,15 @@ main { padding-bottom: 48px; }
 .array-figure .pe-frame { fill: none; stroke: var(--line); stroke-dasharray: 3 3; }
 .array-figure .flow { stroke: var(--sim); stroke-width: 1.2; fill: none; }
 .array-figure .flow-w { stroke: var(--accent); stroke-width: 1.2; fill: none; }
-.array-figure .cell { fill: var(--panel2); stroke: currentColor; stroke-width: .85; transition: fill 140ms var(--ease-out); }
-.array-figure .cell.wave { fill: var(--accent); stroke: var(--text); }
-.array-figure .cell.trail { fill: var(--brand-subtle); stroke: var(--sim); }
-.array-figure figcaption { padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; line-height: 1.4; }
+.array-figure .cell { fill: var(--panel2); stroke: currentColor; stroke-width: .85; }
+.array-figure .cell.unused { fill: none; stroke: var(--muted); stroke-dasharray: 1 1; }
+.array-figure .wave .cell { fill: var(--accent); stroke: var(--text); }
+.array-figure .accumulated .cell { fill: var(--brand-subtle); stroke: var(--sim); }
+.array-figure .output-path.complete { stroke: var(--accent); stroke-width: 2; }
+.array-figure figcaption, .array-description { color: var(--muted); font-size: .75rem; line-height: 1.4; }
+.array-figure figcaption { padding-top: 8px; border-top: 1px solid var(--line); }
+.array-figure figcaption strong, .array-description strong { display: block; color: var(--text-secondary); }
+.array-description { min-height: 4.2em; margin: 8px 0 0; }
 
 .config-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 10px; }
 .config-metrics div { border-left: 1px solid var(--line); padding-left: 10px; min-width: 0; }
@@ -438,7 +446,7 @@ thead th[aria-sort] { color: var(--text); }
   .kpi:last-child .detail { grid-column: 1 / -1; }
   .axis-controls label { flex: 1 1 110px; }
   .axis-controls select { flex: 1; min-width: 0; }
-  .controls button, .controls select, .controls input[type="search"], .check, #configSelect { min-height: 44px; }
+  .controls button, .controls select, .controls input[type="search"], .check, #configSelect, .array-controls .btn { min-height: 44px; }
   .sens-wrap th, .sens-wrap td { padding: 7px 7px; font-size: .74rem; }
 }
 
@@ -451,5 +459,8 @@ thead th[aria-sort] { color: var(--text); }
   .dot, .key-dot, .theme-dot { forced-color-adjust: none; fill: Canvas; stroke: CanvasText; border-color: CanvasText; }
   .dot.front, .dot.held, .key-dot.front, .key-dot.held, .theme-toggle[aria-pressed="true"] .theme-dot { fill: CanvasText; background: CanvasText; }
   .dot.sel, .dot:focus-visible { stroke: Highlight; }
-  .array-figure .cell.wave { fill: Highlight; stroke: HighlightText; }
+  .array-figure .cell { fill: Canvas; stroke: CanvasText; }
+  .array-figure .accumulated .cell { stroke: Highlight; }
+  .array-figure .wave .cell { fill: Highlight; stroke: HighlightText; }
+  .array-figure .output-path.complete { stroke: Highlight; }
 }

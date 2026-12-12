@@ -1,4 +1,3 @@
-"use strict";
 const NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
 const HTML_NS = ["http:", "", "www.w3.org", "1999", "xhtml"].join("/");
 const AXES = {
@@ -526,112 +525,6 @@ function drawKpis() {
   }));
 }
 
-
-let arrayFlowTimer = null;
-
-function stopArrayFlow() {
-  if (arrayFlowTimer !== null && typeof clearInterval === "function") {
-    clearInterval(arrayFlowTimer);
-  }
-  arrayFlowTimer = null;
-}
-
-function prefersReducedMotion() {
-  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-}
-
-function drawArray(p) {
-  stopArrayFlow();
-  const cell = Math.min(12, 118 / Math.max(p.rows, p.cols));
-  const width = p.cols * cell, height = p.rows * cell;
-  const x = (320 - width) / 2, y = 44 + (122 - height) / 2;
-  const mid = y + height / 2;
-  const residency = p.residency_regime || "unknown";
-  const svg = svgEl("svg", {
-    viewBox: "0 0 320 176",
-    role: "img",
-    "aria-label": `Conceptual output-stationary array for ${p.rows} rows by ${p.cols} columns with ${fmt(p.scratch_bytes)} byte scratchpad. Not RTL. Activations enter from the left, weights enter from the scratchpad above, and outputs leave to the right.`,
-  });
-  const arrowA = svgEl("marker", { id: "flow-arrow", markerWidth: 7, markerHeight: 7, refX: 6, refY: 3, orient: "auto" });
-  arrowA.append(svgEl("path", { d: "M1 1 L6 3 L1 5", class: "flow" }));
-  const arrowW = svgEl("marker", { id: "flow-arrow-w", markerWidth: 7, markerHeight: 7, refX: 6, refY: 3, orient: "auto" });
-  arrowW.append(svgEl("path", { d: "M1 1 L6 3 L1 5", class: "flow-w" }));
-  const defs = svgEl("defs");
-  defs.append(arrowA, arrowW);
-  svg.append(defs);
-  svg.append(
-    svgEl("rect", { x: 64, y: 4, width: 192, height: 22, rx: 4, class: "sram-box" }),
-    svgEl("text", { x: 160, y: 18, "text-anchor": "middle", class: "sram-label" }, `Scratchpad ${fmt(p.scratch_bytes)} B · ${residency}`),
-    svgEl("text", { x: 4, y: mid - 9 }, "Activations"),
-    svgEl("text", { x: 316, y: mid - 9, "text-anchor": "end" }, "Outputs"),
-    svgEl("rect", { x: x - 4, y: y - 4, width: width + 8, height: height + 8, rx: 3, class: "pe-frame" }),
-  );
-  svg.append(svgEl("line", { x1: 160, x2: 160, y1: 26, y2: y - 6, class: "flow-w", "marker-end": "url(#flow-arrow-w)" }));
-  for (const attrs of [
-    { x1: 4, x2: x - 6, y1: mid, y2: mid },
-    { x1: x + width + 6, x2: 316, y1: mid, y2: mid },
-  ]) svg.append(svgEl("line", { ...attrs, class: "flow", "marker-end": "url(#flow-arrow)" }));
-  const cells = [];
-  for (let row = 0; row < p.rows; row += 1) {
-    for (let col = 0; col < p.cols; col += 1) {
-      const rect = svgEl("rect", {
-        x: x + col * cell,
-        y: y + row * cell,
-        width: cell * 0.76,
-        height: cell * 0.76,
-        rx: Math.max(1, cell / 7),
-        class: "cell",
-        "data-diag": row + col,
-      });
-      cells.push(rect);
-      svg.append(rect);
-    }
-  }
-  const head = el("div", { class: "array-head" });
-  head.append(el("span", { class: "array-title" }, `${p.rows}x${p.cols} · ${p.rows * p.cols} PEs`));
-  const controls = el("div", { class: "array-controls" });
-  controls.append(el("span", { class: "array-tag" }, "Not RTL"));
-  if (!prefersReducedMotion() && typeof setInterval === "function") {
-    let step = -1;
-    const maxDiag = p.rows + p.cols;
-    const playBtn = el("button", { type: "button", id: "arrayPlay", class: "btn array-play", "aria-pressed": "false" }, "Play flow");
-    const paintWave = (activeStep) => {
-      for (const rect of cells) {
-        const d = Number(rect.getAttribute("data-diag"));
-        rect.setAttribute("class", d === activeStep ? "cell wave" : d === activeStep - 1 ? "cell trail" : "cell");
-      }
-    };
-    playBtn.addEventListener("click", () => {
-      if (arrayFlowTimer !== null) {
-        stopArrayFlow();
-        paintWave(-2);
-        playBtn.textContent = "Play flow";
-        playBtn.setAttribute("aria-pressed", "false");
-        return;
-      }
-      playBtn.textContent = "Pause flow";
-      playBtn.setAttribute("aria-pressed", "true");
-      step = 0;
-      paintWave(step);
-      arrayFlowTimer = setInterval(() => {
-        if (document.hidden) {
-          stopArrayFlow();
-          playBtn.textContent = "Play flow";
-          playBtn.setAttribute("aria-pressed", "false");
-          return;
-        }
-        step = (step + 1) % (maxDiag + 1);
-        paintWave(step);
-      }, 210);
-    });
-    controls.append(playBtn);
-  }
-  head.append(controls);
-  const figure = el("figure", { class: "array-figure" });
-  figure.append(head, svg, el("figcaption", {}, "Conceptual output-stationary dataflow (not RTL). Each cell accumulates one output element per tile."));
-  return figure;
-}
-
 function drawDetail() {
   const p = state.report.points[state.selected], box = $("detail");
   if ($("configSelect")) $("configSelect").value = String(state.selected);
@@ -663,7 +556,7 @@ function drawDetail() {
   ];
   const dl = el("dl", { class: "detail-list" });
   for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
-  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p), metrics, dl);
+  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p, state.report.workload), metrics, dl);
 }
 
 function visibleRows() {

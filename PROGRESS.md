@@ -9,8 +9,11 @@ Desktop + CLI release on `work/release-readiness`: compare signed quantized infe
 - Round 3: parameterized `pe_array.sv` checked at all 16 sweep shapes (rows and cols in 2, 4, 8, 16), with 8 tiles per shape from the arraysim schedule.
 - Round 4: portable desktop ZIP (`packaging/build_desktop.py`, PyInstaller 6.22.3 in an isolated venv under artifacts/pkgenv) and an additive CI workflow `.github/workflows/chipforge-hardware.yml`.
 
+- Round 5: Icarus checks cold loads for all 128 tiles. After compute, the bench holds en low with nonzero inputs and drains unpadded input and weight bytes at 8 bytes/cycle. It checks accumulator stability and total cycles against arraysim. This models serialized cost only. No physical memory measurements or resident-weight timing validation.
+- Negative checks at 2x8, seed 1: changing bandwidth to 4 bytes/cycle failed 7/8 tiles. Ignoring enable failed 8/8.
+
 ## Verification (exact local runs, 2026-12-12)
-- ruff: pass. mypy strict: pass (31 files). pytest: 115 passed.
+- ruff: pass. mypy strict: pass (31 files). pytest: 116 passed.
 - C (zig 0.13 cc): requant 484/484, mac 208/208.
 - RTL (Icarus 11.0 in WSL, simulated): requant 484/484, mac 208/208, array 8/8 tiles for each of the 16 shapes (2x2..16x16), outputs and cycles; exit 0.
 - Mutants caught: C without rounding fails 112/484 and 17/208. RTL MAC unsigned product fails 122/208. Array with broken A forwarding fails 7/8 at 8x16.
@@ -27,7 +30,7 @@ Desktop + CLI release on `work/release-readiness`: compare signed quantized infe
 ## Local release checks
 
 - Yosys 0.23 in WSL ran `python3 scripts/synthesize.py` sequentially across 16 shapes. The 2x2 and 16x16 endpoints retained 160 and 12,032 register bits respectively. Generic counts only. Evidence is in `artifacts/synthesis/pe_array.json`.
-- The rebuilt ZIP passed `packaging/verify_desktop.ps1` with Zig 0.13, including vector export and both missing-tool exits. SHA-256 is `d2f395ad044d716d22f14f08e954833703c35e4cd112d5d825c8231d1d244c80`.
+- The rebuilt ZIP passed `packaging/verify_desktop.ps1` with Zig 0.13, including vector export and both missing-tool exits. SHA-256 is `e3d9ef66bbfab9c811d321a06da6227c70f481aef663af435fa393da7e380d41`.
 - The retired HTML embedding, escaping and browser-opening checks no longer apply. The CLI suite covers report output, deterministic generation, seed handling, vectors and failures. Tk tests invoke actual workbench buttons and verify report creation and failure feedback. Linux CI uses Xvfb.
 - Use Git Bash explicitly on Windows. See README.md for prerequisites. Full verification against origin/main requires the protected-change label for the workflows and the earlier pyproject.toml change. No guard exceptions were added.
-- Hosted CI remains unrun. The ZIP is unsigned. Native Windows Icarus, RTL memory timing and physical implementation remain unvalidated.
+- Hosted CI remains unrun. The ZIP is unsigned. Native Windows Icarus, a synthesizable memory controller and physical implementation remain unvalidated.

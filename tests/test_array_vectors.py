@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from chipforge.arraysim import run_tile
-from chipforge.checks import CHECK_KINDS, rtl_compile_args, write_check_vectors
+from chipforge.checks import CHECK_KINDS, rtl_compile_args, write_array_tiles, write_check_vectors
 from chipforge.vectors import ARRAY_SIZES, array_kinds, array_shape, array_tiles, format_array_tile
 
 
@@ -44,3 +44,14 @@ def test_check_vectors_written_per_size(tmp_path: Path) -> None:
     files = write_check_vectors(tmp_path, 3)
     assert set(files) == set(CHECK_KINDS)
     assert all(p.exists() for p in files.values())
+
+
+def test_checker_counts_unpadded_loads(tmp_path: Path) -> None:
+
+    lines = iter(write_array_tiles(tmp_path, 1, "array_2x8").read_text().splitlines())
+    for tile, moved, waits in zip(array_tiles(1, 2, 8)[:3], (80, 80, 2), (10, 10, 1), strict=True):
+        assert int(next(lines), 16) == len(tile.schedule)
+        for _ in tile.schedule:
+            next(lines)
+        assert int(next(lines).split()[-1], 16) == tile.cycles
+        assert [int(x, 16) for x in next(lines).split()] == [moved, tile.cycles + waits]

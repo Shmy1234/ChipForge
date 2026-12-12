@@ -9,6 +9,9 @@ module pe_array_tb #(
   logic [31:0] want;
   logic [7:0] lane;
   integer fd, tile_bad, steps, cycles, want_cycles, total, bad, i, j, s, n;
+  localparam int BYTES_PER_CYCLE = 8;
+  integer remaining, want_total;
+  logic [ROWS*COLS*32-1:0] held;
   string path;
 
   pe_array #(.ROWS(ROWS), .COLS(COLS)) dut (.*);
@@ -55,6 +58,21 @@ module pe_array_tb #(
       if (cycles != want_cycles) begin
         tile_bad = 1;
         $display("CYCLES tile=%0d rtl=%0d ref=%0d", total, cycles, want_cycles);
+      end
+      if ($fscanf(fd, "%h %h", remaining, want_total) != 2 || remaining <= 0)
+        $fatal(1, "invalid load record");
+      held = acc;
+      a_in = '1;
+      b_in = '1;
+      while (remaining > 0) begin
+        @(negedge clk);
+        cycles++;
+        remaining -= BYTES_PER_CYCLE;
+        if (acc !== held) tile_bad = 1;
+      end
+      if (cycles != want_total) begin
+        tile_bad = 1;
+        $display("TOTAL tile=%0d rtl=%0d ref=%0d", total, cycles, want_total);
       end
       bad = bad + tile_bad;
     end

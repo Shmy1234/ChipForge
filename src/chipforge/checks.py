@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
+from chipforge.arraysim import ArrayConfig, tile_load_cycles
 from chipforge.vectors import (
     array_kinds,
     array_shape,
@@ -69,8 +70,16 @@ def write_check_vectors(out: Path, seed: int) -> dict[str, Path]:
 
 
 def write_array_tiles(out: Path, seed: int, kind: str) -> Path:
-    tiles = array_tiles(seed, *array_shape(kind))
-    return write_lines([format_array_tile(t) for t in tiles], out / f"{kind}.hex")
+    rows, cols = array_shape(kind)
+    config = ArrayConfig(rows, cols, scratch_bytes=1)
+    records = []
+    for tile in array_tiles(seed, rows, cols):
+        a_bytes = len(tile.a) * len(tile.b)
+        b_bytes = len(tile.b) * len(tile.b[0])
+        load = tile_load_cycles(config, a_bytes, b_bytes, weights_loaded=False)
+        timing = f"{a_bytes + b_bytes:x} {tile.cycles + load:x}"
+        records.append(f"{format_array_tile(tile)}\n{timing}")
+    return write_lines(records, out / f"{kind}.hex")
 
 
 def rtl_compile_args(kind: str) -> tuple[list[str], tuple[str, ...]]:

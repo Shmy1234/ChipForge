@@ -16,7 +16,7 @@ chipforge = "chipforge.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-chipforge = ["py.typed"]
+chipforge = ["py.typed", "rtl/*.sv", "c/*.c", "c/*.h"]
 
 [tool.ruff]
 line-length = 100
@@ -34,6 +34,9 @@ max-complexity = 10
 "tests/**" = ["S101", "PLR2004"]
 "acceptance/**" = ["S101", "PLR2004"]
 "src/chipforge/rng.py" = ["S311"]
+"src/chipforge/vectors.py" = ["S311"]
+"packaging/build_desktop.py" = ["S603"]
+"src/chipforge/checks.py" = ["S603", "PLW1510"]
 "hw/tb/**" = ["S101", "PLR2004"]
 
 [tool.mypy]

@@ -3,14 +3,13 @@
 Accelerator design is a search across compute, memory traffic, area and energy; a cheap model can rank the wrong hardware when its assumptions break.
 ChipForge couples a cycle-stepped INT8 systolic-array simulator to a held-out calibration gate, making model trust visible before design-space ranking.
 
-**Python 3.11+ / standard-library runtime / static JavaScript dashboard / research prototype**
-**Sahil Regonda ([Shmy1234](https://github.com/Shmy1234))** ? [Architecture](docs/architecture.md) ? [Walkthrough](docs/video-notes.md) ? [Verification record](PROGRESS.md)
+**Python 3.11+ / standard-library runtime / CLI / research prototype**
+**Sahil Regonda ([Shmy1234](https://github.com/Shmy1234))** ? [Architecture](docs/architecture.md) ? [Verification record](PROGRESS.md)
 
-![ChipForge drafting bench dashboard: calibration gate, PE array and Pareto trade-offs side by side](docs/images/dashboard-desktop-dark.png)
 
 ## Headline Performance & Verification Metrics
 
-All numbers below come directly from `python -m chipforge demo --no-open` (seed `1234`, synthetic `16 -> 24 -> 10` workload, batch `8`, `8` B/cycle bus). Cycles are from the Python simulator, not RTL. Area is in arbitrary units from a linear estimate. Energy uses uncalibrated per-operation constants. None is measured on hardware.
+All numbers below come directly from `python -m chipforge report` (seed `1234`, synthetic `16 -> 24 -> 10` workload, batch `8`, `8` B/cycle bus). Cycles are from the Python simulator, not RTL. Area is in arbitrary units from a linear estimate. Energy uses uncalibrated per-operation constants. None is measured on hardware.
 
 | Result | Value | Evidence |
 | --- | ---: | --- |
@@ -30,8 +29,6 @@ The improved closed-form model accounts for partial-tile operand volumes and scr
 | Verification result | Recorded evidence | Reproduce |
 | --- | --- | --- |
 | Python checks | 91 tests passed; format, lint and strict types passed | `./verify --fast` |
-| Dashboard unit checks | 15/15 passed | `node --test tests/test_dashboard.mjs` |
-| Browser accessibility and layout | 0 console errors, 0 horizontal overflow, 0 axe violations at 1440px dark/light and 375px dark on the v4 dashboard; v5 recheck: 0 console errors and 0 horizontal overflow at 1440, 1024 and 390px | Recorded manual Playwright + axe run in [PROGRESS.md](PROGRESS.md) |
 
 The non-bus-aligned experiment uses the same report API with explicit dimensions:
 
@@ -44,7 +41,7 @@ python -c "from chipforge.report import ReportSettings, build_report; import jso
 - **Hardware and memory co-design.** Output-stationary accumulation, partial tiles, scratchpad residency and DRAM/SRAM traffic expose why a larger array does not automatically win. The sweep covers rows/columns `{2, 4, 8, 16}` and scratchpads `{128, 256, 512}` B.
 - **Calibration is an admission policy.** Fit two coefficients on 12 configurations, evaluate 36 held-out points, and block model-driven ranking above 10% max error. Residuals include max, mean, P95, MAE, RMSE and R2, with sensitivity by residency, scratchpad, rows and columns.
 - **An explicit accuracy/cost boundary.** Exhaustive simulation provides the reference front; analytic ranking reports front coverage. Zero residual on the bus-aligned workload is explained by bus rounding, with a non-aligned workload exposing non-zero error.
-- **Inspectability across the stack.** Scatter, roofline, table and conceptual array playback share selection state; keyboard navigation, reduced-motion behavior and URL hash state make the reasoning explorable.
+- **Bit-exact RTL boundary checks.** Signed requantization (round half up, saturate to int8, optional ReLU) is checked against SystemVerilog at rounding and saturation boundaries.
 
 ## System Architecture
 
@@ -68,24 +65,25 @@ flowchart LR
     Area --> Report
     Gate --> Report
     Diag --> Report
-    Report --> Page[Static dashboard page]
+    Vectors[Boundary vectors] --> RTL[SystemVerilog requantizer in Icarus]
+    Reference --> Vectors
 ```
 
-Code is in [`src/chipforge`](src/chipforge): `arraysim`, `costmodel`, `pareto`, `report` (the sweep and calibration diagnostics), `page` and `web/` (dashboard assets), `cli`. See the [architecture document](docs/architecture.md) for the planned C and RTL integration.
+Code is in [`src/chipforge`](src/chipforge): `arraysim`, `costmodel`, `pareto`, `report` (the sweep and calibration diagnostics), `vectors` and `rtl/` (requantizer RTL and testbench), `cli`. See the [architecture document](docs/architecture.md) for the architecture and integration plan.
 
 | Module | Responsibility |
 | --- | --- |
 | [fixture.py](src/chipforge/fixture.py), [reference.py](src/chipforge/reference.py), [quant.py](src/chipforge/quant.py) | Seeded dense INT8 workload; integer reference, requantization, saturation and optional ReLU |
 | [arraysim.py](src/chipforge/arraysim.py) | Cycle stepping, tiling, residency and traffic accounting |
 | [costmodel.py](src/chipforge/costmodel.py), [pareto.py](src/chipforge/pareto.py) | Analytic features, calibration, diagnostics and non-dominated fronts |
-| [report.py](src/chipforge/report.py), [page.py](src/chipforge/page.py), [web](src/chipforge/web) | Reproducible evidence and self-contained dashboard |
+| [report.py](src/chipforge/report.py), [cli.py](src/chipforge/cli.py) | Reproducible report.json evidence and CLI summary |
 
 ## 60-Second Interactive Demo
 
-After an editable install (`python -m pip install -e .`), one command generates the report and opens the dashboard:
+After an editable install (`python -m pip install -e .`), one command generates the report and prints a labeled summary:
 
 ```sh
-python -m chipforge demo
+python -m chipforge report
 ```
 
 Python 3.11+; no runtime dependencies. For an isolated environment, run `python -m venv .venv` and activate it before installing. On Windows, the interpreter is `.venv\Scripts\python.exe`; on Unix it is `.venv/bin/python`.
@@ -95,31 +93,44 @@ Python 3.11+; no runtime dependencies. For an isolated environment, run `python 
 3. Filter to **Pareto front only**, sort energy, then switch calibration from **Improved** to **Coarse v1**: ranking becomes unavailable when the gate refuses the model.
 4. Share the URL hash to preserve the selected configuration, axes, filters and calibration variant.
 
-`--no-open` skips the browser; `--out DIR` changes the generated destination; `--seed N` overrides `RANDOM_SEED` (default `1234`). The demo takes about a second and rewrites `dashboard/`. The older probe is `python scratch_probe.py`.
+`--out DIR` changes the destination (default `artifacts/report`); `--seed N` overrides `RANDOM_SEED` (default `1234`). The demo takes about a second and writes `report.json`. The older probe is `python scratch_probe.py`.
 
 | Calibration gate refusing Coarse v1 | Mobile, 390px |
 | --- | --- |
-| ![ChipForge with the coarse v1 baseline refused by the calibration gate](docs/images/dashboard-desktop-light.png) | ![ChipForge mobile dashboard](docs/images/dashboard-mobile.png) |
 
 ## Verification & Reproducibility
 
 ```sh
 python -m pip install -e .
 python -m pip install -r requirements-dev.txt
-python -m chipforge demo --no-open
+python -m chipforge report
 ./verify --fast
-node --test tests/test_dashboard.mjs
 python scripts/guard.py docs
 python scripts/guard.py hygiene
 ```
 
-On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/lint, strict mypy, docs/hygiene guards and pytest. Dashboard tests run separately. The recorded full run also passed diff and commit guards; see [PROGRESS.md](PROGRESS.md). Generated evidence lives in [dashboard/report.json](dashboard/report.json); its simulated, estimated and modeled labels are part of the report contract.
+On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/lint, strict mypy, docs/hygiene guards and pytest. Full verification also checks changes against the base branch. Protected paths require the repository label. See [PROGRESS.md](PROGRESS.md). Generated evidence is written to `artifacts/report/report.json`; its simulated, estimated and modeled labels are part of the report contract.
 
 ## Scope & Limitations
 
 - The workload is synthetic and dense-only; there is no trained-model accuracy evaluation.
 - Calibration uses one seed and compares against the Python cycle-stepped simulator; RTL stalls and hardware memory latency are not yet modeled or measured.
-- C and RTL bit-exact agreement and RTL cycle agreement are pending and have not been run locally (no C/RTL/Verilator/Yosys/cocotb toolchain installed).
-- Area and energy are placeholder models; there is no synthesis result.
-- The dashboard is generated from `src/chipforge/web`; a non-editable install does not yet bundle those assets (`pyproject.toml` is a protected path).
-- The C runtime, RTL tile, cocotb test and multi-fidelity search remain planned.
+- Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. The RTL check also runs the output-stationary PE array at every sweep size (rows and cols in 2, 4, 8, 16; 16 shapes, 8 tiles each) and matches `arraysim` outputs and cycle counts.
+- Portable Windows desktop ZIP: `python packaging/build_desktop.py` (PyInstaller in an isolated venv) writes `artifacts/release/chipforge-desktop-<version>-win64.zip`. The ZIP includes LICENSE, README.txt and NOTICES.txt. The compiler and simulator are not bundled; see README.txt in the ZIP for the native and WSL setup. `chipforge desktop` opens a Tk workbench that runs the same report and checks. Scratchpad and DRAM load timing in RTL are pending.
+- Area and energy remain uncalibrated models. The separate Yosys sweep estimates generic resources only.
+
+## CPU-only verification
+
+Use Python 3.11+ with Tk, Git and a virtual environment named `.venv`. Install the project and development requirements as above. On Windows run `& "C:/Program Files/Git/bin/bash.exe" ./verify --fast` from PowerShell to select Git Bash explicitly. On headless Ubuntu install `python3-tk xvfb xauth` and run `xvfb-run -a ./verify --fast`. The Tk tests create real widgets and require a display. No GPU, FPGA or cloud service is required.
+
+For hardware checks install `gcc iverilog yosys` on Ubuntu. Run the following from the checkout with the environment active, including when using WSL.
+
+```sh
+chipforge c-check --cc gcc
+chipforge rtl-check
+python scripts/synthesize.py
+```
+
+The sequential Yosys sweep reads the checkout's PE RTL and runs hierarchy checks, process conversion, optimization and structural checks. It writes `artifacts/synthesis/pe_array.json` after all 16 shapes pass. Each PE has one signed 8x8 multiply with a 16-bit result and one 32-bit accumulator. Unused edge forwarding registers are optimized away. The checker expects the width-specific generic cell names emitted by Yosys 0.23. A different optimization or naming convention requires review. These counts provide no timing, physical area or power measurement.
+
+For a Windows x64 build install the current project and PyInstaller in a fresh Python 3.11 environment, run `python packaging/build_desktop.py`, then run `./packaging/verify_desktop.ps1` in PowerShell. Optionally pass `-Zig C:\tools\zig\zig.exe` to include the C check. The smoke test extracts into a temporary directory, restricts PATH and checks documents, sources, report, vectors and missing-tool exits.

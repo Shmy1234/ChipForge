@@ -1,103 +1,89 @@
 import json
-import re
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
-from chipforge.cli import main, run_demo
-from chipforge.page import render_page
-from chipforge.report import ReportSettings, build_report
-
-SMALL = ReportSettings(seed=3, rows=(2, 4), cols=(2, 4), scratch=(128, 256), train_count=5)
+from chipforge.cli import main
+from chipforge.vectors import resolve_tool
 
 
-def embedded(page: str) -> dict[str, object]:
-    match = re.search(r'id="report">(.*?)</script>', page, re.S)
-    assert match
-    loaded: dict[str, object] = json.loads(match.group(1))
-    return loaded
-
-
-def test_page_embeds_the_report_and_all_assets() -> None:
-    report = build_report(SMALL)
-    page = render_page(report)
-    assert embedded(page) == report
-    for marker in ("/*STYLE*/", "/*REPORT*/", "/*SCRIPT*/"):
-        assert marker not in page
-    assert "simulated" in page
-    assert "estimated" in page
-    assert "modeled" in page
-
-
-def test_page_neutralizes_script_breaking_text() -> None:
-    report = build_report(SMALL)
-    report["injected"] = "</script><script>alert(1)</script>"
-    page = render_page(report)
-    assert "</script><script>alert" not in page
-    assert embedded(page)["injected"] == "</script><script>alert(1)</script>"
-
-
-def test_demo_writes_page_and_json_without_opening(tmp_path: Path) -> None:
-    opened: list[str] = []
-    page = run_demo(tmp_path / "out", 1234, False, opened.append)
-    assert page.exists()
-    assert (tmp_path / "out" / "report.json").exists()
-    assert opened == []
-
-
-def test_demo_opens_the_written_page(tmp_path: Path) -> None:
-    opened: list[str] = []
-    page = run_demo(tmp_path / "out", 1234, True, opened.append)
-    assert opened == [page.resolve().as_uri()]
-
-
-def test_main_reads_seed_from_environment(
+def test_report_writes_json_and_labeled_summary(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    code = main(["demo", "--no-open", "--out", str(tmp_path / "d")], {"RANDOM_SEED": "99"})
-    assert code == 0
-    report = json.loads((tmp_path / "d" / "report.json").read_text())
+    assert main(["report", "--out", str(tmp_path / "r")], {"RANDOM_SEED": "99"}) == 0
+    report = json.loads((tmp_path / "r" / "report.json").read_text(encoding="utf-8"))
     assert report["seed"] == 99
-    assert "wrote" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "simulated configs: 48" in out
+    assert "calibration gate:" in out
 
 
-def test_demo_generation_is_byte_deterministic(tmp_path: Path) -> None:
-    first_dir = tmp_path / "run1"
-    second_dir = tmp_path / "run2"
-    run_demo(first_dir, 1234, False)
-    run_demo(second_dir, 1234, False)
-    assert (first_dir / "report.json").read_bytes() == (second_dir / "report.json").read_bytes()
-    assert (first_dir / "index.html").read_bytes() == (second_dir / "index.html").read_bytes()
+def test_report_is_byte_deterministic(tmp_path: Path) -> None:
+    main(["report", "--seed", "5", "--out", str(tmp_path / "a")], {})
+    main(["report", "--seed", "5", "--out", str(tmp_path / "b")], {})
+    first = (tmp_path / "a" / "report.json").read_bytes()
+    assert first == (tmp_path / "b" / "report.json").read_bytes()
 
 
-def test_main_cli_seed_overrides_environment(tmp_path: Path) -> None:
-    code = main(
-        ["demo", "--no-open", "--seed", "42", "--out", str(tmp_path / "d")],
-        {"RANDOM_SEED": "99"},
-    )
-    assert code == 0
+def test_cli_seed_overrides_environment(tmp_path: Path) -> None:
+    main(["report", "--seed", "42", "--out", str(tmp_path / "d")], {"RANDOM_SEED": "99"})
     report = json.loads((tmp_path / "d" / "report.json").read_text(encoding="utf-8"))
     assert report["seed"] == 42
 
 
-def test_main_handles_invalid_random_seed_env(
+def test_invalid_seed_env_fails_without_output(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     out_dir = tmp_path / "bad"
-    code = main(["demo", "--no-open", "--out", str(out_dir)], {"RANDOM_SEED": "not-an-int"})
-    assert code == 2
+    assert main(["report", "--out", str(out_dir)], {"RANDOM_SEED": "x"}) == 2
     assert "invalid RANDOM_SEED" in capsys.readouterr().err
     assert not out_dir.exists()
 
 
-def test_main_empty_random_seed_falls_back_to_default(tmp_path: Path) -> None:
-    code = main(["demo", "--no-open", "--out", str(tmp_path / "d")], {"RANDOM_SEED": "   "})
-    assert code == 0
-    report = json.loads((tmp_path / "d" / "report.json").read_text(encoding="utf-8"))
-    assert report["seed"] == 1234
+def test_vectors_command_writes_hex(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    target = tmp_path / "v.hex"
+    assert main(["vectors", "--out", str(target)], {}) == 0
+    lines = target.read_text(encoding="ascii").splitlines()
+    assert len(lines) >= 200
+    assert all(len(line.split()) == 5 for line in lines)
+    assert "wrote" in capsys.readouterr().out
 
 
-def test_main_rejects_unknown_subcommand() -> None:
+def test_rtl_check_reports_missing_simulator(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["rtl-check", "--out", str(tmp_path), "--iverilog", "no-such-iverilog"], {})
+    assert code == 3
+    assert "simulator not found" in capsys.readouterr().err
+
+
+def test_c_check_reports_missing_compiler(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["c-check", "--out", str(tmp_path), "--cc", "no-such-cc"], {}) == 3
+    assert "compiler not found" in capsys.readouterr().err
+
+
+def test_unknown_subcommand_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
-        main(["unknown"], {})
+        main(["demo"], {})
     assert exc_info.value.code == 2
+
+
+def test_empty_seed_uses_default(tmp_path: Path) -> None:
+    assert main(["report", "--out", str(tmp_path)], {"RANDOM_SEED": " "}) == 0
+    assert json.loads((tmp_path / "report.json").read_bytes())["seed"] == 1234
+
+
+def test_vectors_are_seeded(tmp_path: Path) -> None:
+    for seed in ("1", "2"):
+        assert main(["vectors", "--seed", seed, "--out", str(tmp_path / seed)], {}) == 0
+    assert (tmp_path / "1").read_bytes() != (tmp_path / "2").read_bytes()
+
+
+def test_tool_path_with_spaces(tmp_path: Path) -> None:
+    tool = tmp_path / "tool with spaces.exe"
+    shutil.copy(sys.executable, tool)
+    assert resolve_tool(str(tool), "compiler") == [str(tool)]

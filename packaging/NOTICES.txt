@@ -1,0 +1,18 @@
+Third-party components in this portable build
+=============================================
+
+ChipForge itself: Apache License 2.0 (see LICENSE).
+
+Python runtime (CPython 3.11): Python Software Foundation License Version 2.
+  Full text, including licenses of components bundled with CPython, is in
+  licenses/PYTHON-LICENSE.txt.
+
+Tcl/Tk (used by the tkinter desktop window): BSD-style Tcl/Tk license.
+  Full text: licenses/TK-LICENSE.txt. Tcl is distributed under the same terms;
+  CPython for Windows ships only the Tk copy of the license file.
+
+PyInstaller bootloader: GPL-2.0-or-later with the PyInstaller bootloader exception,
+  which permits distributing the bootloader with programs under any license.
+  https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt
+
+Not bundled: zig, C compilers, Icarus Verilog. Install them separately under their own licenses.

@@ -1,4 +1,9 @@
 # ChipForge: context
+## Delivery contract
+- Desktop + CLI. Open directly in the working tool. No marketing homepage.
+- Release scenario: Compare signed quantized inference with RTL vectors at rounding and saturation boundaries.
+- Use this repository's own ignored .env. Keep the CPU fixture runnable without paid services.
+- Verify failure handling, clean install, packaging and online CPU execution. Record commands and gaps in PROGRESS.md.
 ## Purpose
 Embedded inference requires tradeoffs among arithmetic, memory traffic, latency and hardware cost. ChipForge gives architecture researchers and accelerator developers a simulated co-design toolkit for evaluating configurable quantized inference designs.
 ## Required release
@@ -36,10 +41,11 @@ Embedded inference requires tradeoffs among arithmetic, memory traffic, latency 
 - Label energy and area cost-model outputs as estimates with explicit assumptions.
 - State that physical hardware and silicon measurements are unvalidated.
 - Report bit-exact failures, search budgets, repeated comparisons and negative results.
-- Registry status is planning, with no verified release.
+- Existing implementation. Verify from a clean install before any release claim.
 ## Key risks
 - Hosted Verilator/Yosys support is not yet verified.
 - Cost models may misrank designs without calibration.
+- Local status (2026-12-12): the RTL requantizer passes 484/484 bit-exact vectors in Icarus 11. The MAC array RTL, C runtime and desktop shell are not built yet. Audit: `docs/upstream-audit.md`.
 ## Open questions for the owner
 - Which small quantized workloads and accelerator configurations define the first release?
 - Which permitted hosted runner and fallback support RTL simulation and optional synthesis?

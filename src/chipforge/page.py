@@ -22,4 +22,5 @@ def render_page(report: dict[str, Any]) -> str:
     page = asset("index.html")
     page = page.replace(PLACEHOLDERS[0], asset("style.css"))
     page = page.replace(PLACEHOLDERS[1], embed_json(report))
-    return page.replace(PLACEHOLDERS[2], asset("app.js"))
+    script = "\n".join((asset("array.js"), asset("app.js")))
+    return page.replace(PLACEHOLDERS[2], script)

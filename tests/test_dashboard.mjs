@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WEB_DIR = path.join(ROOT, "src", "chipforge", "web");
-const APP_SRC = fs.readFileSync(path.join(WEB_DIR, "app.js"), "utf8");
+const APP_SRC = ["array.js", "app.js"].map((asset) => fs.readFileSync(path.join(WEB_DIR, asset), "utf8")).join("\n");
 const HTML_SRC = fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8");
 const CSS_SRC = fs.readFileSync(path.join(WEB_DIR, "style.css"), "utf8");
 
@@ -680,8 +680,49 @@ test("inspector selector updates conceptual array diagram and respects reduced m
   assert.match(elements.get("detail").textContent, /2x2/);
 
   const rm = bootDashboard(reportText, { prefersReducedMotion: true });
-  assert.equal(rm.elements.get("detail").querySelector(".array-play"), null);
+  assert.equal(rm.elements.get("detail").querySelector(".array-play").hidden, true);
   assert.equal(rm.elements.get("detail").querySelectorAll(".cell").length, 8 * 16);
+});
+
+test("manual array steps expose the tile stages and reset to the static frame", () => {
+  const { elements } = bootDashboard(JSON.stringify(makeSampleReport()), {
+    hash: "#sel=2x2-128",
+    prefersReducedMotion: true,
+  });
+  const detail = elements.get("detail");
+  const phase = detail.querySelector(".array-phase");
+  const step = detail.querySelector(".array-step");
+  const reset = detail.querySelector(".array-reset");
+  assert.match(phase.textContent, /Inputs ready/);
+  assert.match(detail.textContent, /First layer output: 2 x 2 tile of 8 x 24/);
+  step.dispatch("click");
+  assert.match(phase.textContent, /Accumulate.*1 of 3/);
+  assert.match(elements.get("liveStatus").textContent, /Accumulate/);
+  step.dispatch("click");
+  step.dispatch("click");
+  step.dispatch("click");
+  assert.match(phase.textContent, /Tile complete/);
+  assert.equal(step.getAttribute("aria-disabled"), "true");
+  reset.dispatch("click");
+  assert.match(phase.textContent, /Inputs ready/);
+  assert.equal(step.getAttribute("aria-disabled"), "false");
+});
+
+test("an explicit dark theme survives sharing into a light browser", () => {
+  const reportText = JSON.stringify(makeSampleReport());
+  const author = bootDashboard(reportText, { prefersLight: true });
+  author.elements.get("themeToggle").dispatch("click");
+  const guest = bootDashboard(reportText, { prefersLight: true, hash: author.win.location.hash });
+  assert.equal(guest.doc.documentElement.dataset.theme, "dark");
+});
+
+test("a malformed configuration shows an actionable report error", () => {
+  const report = makeSampleReport();
+  report.points[0] = null;
+  const { elements } = bootDashboard(JSON.stringify(report));
+  assert.equal(elements.get("app").hidden, true);
+  assert.equal(elements.get("state").getAttribute("role"), "alert");
+  assert.match(elements.get("state").textContent, /invalid dimensions or metrics/);
 });
 
 test("error state exposes alert role and recovery guidance", () => {

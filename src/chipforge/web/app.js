@@ -18,7 +18,6 @@ const COLUMNS = [
 ];
 const SENS_KEYS = ["by_residency", "by_scratch_bytes", "by_rows", "by_cols"];
 const COLUMN_KEYS = COLUMNS.map(([k]) => k);
-const THEME_KEY = "chipforge-theme";
 const DEFAULTS = {
   x: "area_au",
   y: "cycles",
@@ -28,7 +27,6 @@ const DEFAULTS = {
   sortDir: 1,
   calVariant: "improved",
   sensGroup: "by_residency",
-  theme: "dark",
 };
 const state = {
   report: null,
@@ -40,8 +38,6 @@ const state = {
   y: DEFAULTS.y,
   calVariant: DEFAULTS.calVariant,
   sensGroup: DEFAULTS.sensGroup,
-  theme: DEFAULTS.theme,
-  themeExplicit: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -76,37 +72,8 @@ function showError(message) {
   $("app").hidden = true;
 }
 
-function readStoredTheme() {
-  try {
-    const saved = window.localStorage ? window.localStorage.getItem(THEME_KEY) : null;
-    if (saved === "light" || saved === "dark") return saved;
-  } catch (e) {
-    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  }
-  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
-  return "dark";
-}
-
-function applyTheme(theme, persist = true, explicit = persist) {
-  state.theme = theme === "light" ? "light" : "dark";
-  if (explicit) state.themeExplicit = true;
-  document.documentElement.dataset.theme = state.theme;
-  const btn = $("themeToggle");
-  if (btn) {
-    btn.setAttribute("aria-pressed", state.theme === "light" ? "true" : "false");
-  }
-  if (persist) {
-    try {
-      if (window.localStorage) window.localStorage.setItem(THEME_KEY, state.theme);
-    } catch (e) {
-      return;
-    }
-  }
-}
-
 function serializeHashState(s) {
   const params = new URLSearchParams();
-  if (s.theme && (s.theme !== DEFAULTS.theme || s.themeExplicit)) params.set("theme", s.theme);
   if (s.x && s.x !== DEFAULTS.x) params.set("x", s.x);
   if (s.y && s.y !== DEFAULTS.y) params.set("y", s.y);
   if (s.frontOnly) params.set("front", "1");
@@ -128,8 +95,6 @@ function parseHashState(rawHash, points) {
   if (!cleaned) return {};
   const params = new URLSearchParams(cleaned);
   const out = {};
-  const theme = params.get("theme");
-  if (theme === "dark" || theme === "light") out.theme = theme;
   const x = params.get("x");
   if (x && Object.prototype.hasOwnProperty.call(AXES, x)) out.x = x;
   const y = params.get("y");
@@ -171,7 +136,6 @@ function syncHash() {
 
 function applyUrlState(rawHash, points) {
   const parsed = parseHashState(rawHash, points);
-  if (parsed.theme) applyTheme(parsed.theme, false, true);
   if (parsed.x) state.x = parsed.x;
   if (parsed.y) state.y = parsed.y;
   if (parsed.frontOnly !== undefined) state.frontOnly = parsed.frontOnly;
@@ -346,7 +310,7 @@ const radius = (p, all) => 4 + (2 * Math.log2(p.scratch_bytes / Math.min(...all.
 
 function drawScatter() {
   const pts = state.report.points, ax = AXES[state.x], ay = AXES[state.y];
-  const w = chartWidth("scatter", 808), h = w < 460 ? 296 : 446;
+  const w = chartWidth("scatter", 808), h = w < 460 ? 290 : 360;
   const m = { l: 69, r: 24, t: 23, b: 47 };
   const ext = (k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))];
   const pad = ([lo, hi]) => {
@@ -470,24 +434,33 @@ function drawSensitivity(c) {
 }
 
 
-function drawCalibration() {
-  const { points: pts, workload, bytes_per_cycle: bus, model_driven: ranking } = state.report;
+function usingBaseline() {
+  return state.calVariant === "coarse" && Boolean(state.report.calibration.baseline_coarse);
+}
+
+function drawGate() {
+  const { workload, bytes_per_cycle: bus, model_driven: ranking } = state.report;
   const c = activeCalibration();
-  const useCoarse = state.calVariant === "coarse" && Boolean(state.report.calibration.baseline_coarse);
+  const useCoarse = usingBaseline();
   syncCalButtons();
   const refused = c.gate === "refused";
   const prefix = useCoarse ? "Coarse v1 baseline" : "Partial-tile residency model";
   const aligned = workload.dims.slice(0, -1).every((width) => width % bus === 0);
-  const split = `${c.train_count} training, ${c.held_out_count} held out. ${aligned ? "Bus-aligned" : "Non-bus-aligned"} workload.`;
-  const summary = refused
-    ? `Held-out max error ${pct(c.held_out_max_error)} exceeds the ${pct(c.limit)} limit. Ranking is unavailable. ${split}`
-    : `Held-out max error ${pct(c.held_out_max_error)} is within the ${pct(c.limit)} limit. ${split}`;
+  const verdict = refused ? "refused" : "passed";
+  const summary = `Held-out max error ${pct(c.held_out_max_error)} ${refused ? "exceeds" : "is within"} the ${pct(c.limit)} limit.${refused ? " Ranking is unavailable." : ""}`;
+  const split = `Fit ${c.train_count} / holdout ${c.held_out_count} on a ${aligned ? "bus-aligned" : "non-bus-aligned"} workload.`;
+  const coverage = !refused && !useCoarse && ranking.status === "ran"
+    ? ` Front coverage ${pct(ranking.coverage_of_exhaustive_front)}.`
+    : "";
   const gate = el("div", { class: `gate ${refused ? "refused" : "pass"}` });
-  gate.append(el("strong", {}, `${prefix} ${refused ? "refused" : "passed"}`), el("p", {}, summary));
-  if (!refused && !useCoarse && ranking.status === "ran") {
-    gate.append(el("p", {}, `Model-driven front coverage: ${pct(ranking.coverage_of_exhaustive_front)}.`));
-  }
+  gate.append(el("strong", {}, `${prefix} ${verdict}`), el("p", {}, summary), el("p", { class: "gate-split" }, split + coverage));
   $("gate").replaceChildren(gate);
+}
+
+function drawCalibration() {
+  const pts = state.report.points;
+  const c = activeCalibration();
+  const useCoarse = usingBaseline();
   drawCalibrationStats(c);
   const predKey = useCoarse ? "coarse_predicted_cycles" : "predicted_cycles";
   const w = chartWidth("calibration", 560), h = w < 460 ? 278 : 300;
@@ -549,6 +522,15 @@ function drawDetail() {
   const p = state.report.points[state.selected], box = $("detail");
   if ($("configSelect")) $("configSelect").value = String(state.selected);
   const metrics = el("dl", { class: "config-metrics" });
+  const open = box.querySelector("details")?.open;
+  const c = activeCalibration();
+  const useCoarse = usingBaseline();
+  const predicted = useCoarse ? p.coarse_predicted_cycles : p.predicted_cycles;
+  const residual = predicted - p.cycles;
+  const ranking = c.gate === "refused"
+    ? "ranking unavailable"
+    : useCoarse ? "baseline comparison only"
+      : state.report.model_driven.status === "ran" ? (p.on_model_front ? "yes" : "no") : "ranking unavailable";
   for (const [label, value, unit, evidence] of [
     ["Cycles", fmt(p.cycles), "cycles", "simulated"],
     ["Area", fmt(p.area_au), "a.u.", "estimated"],
@@ -564,11 +546,11 @@ function drawDetail() {
   }
   const rows = [
     ["Pareto front", p.on_front ? "yes" : "no"],
-    ["Model-driven front", state.report.model_driven.status === "ran" ? (p.on_model_front ? "yes" : "no") : "ranking unavailable"],
+    ["Model-driven front", ranking],
     ["Compute / load cycles", `${fmt(p.compute_cycles)} / ${fmt(p.load_cycles)}`],
     ["Throughput (simulated)", `${fmt(p.throughput_per_kcycle, 1)} inf / 1k cyc`],
-    ["Predicted cycles (modeled)", fmt(p.predicted_cycles, 1)],
-    ["Residual / relative error", `${signed(p.cycle_residual ?? (p.predicted_cycles - p.cycles), 1)} cyc (${pct(p.cycle_relative_error ?? Math.abs(p.predicted_cycles - p.cycles) / p.cycles)})`],
+    ["Predicted cycles (modeled)", fmt(predicted, 1)],
+    ["Residual / relative error", `${signed(residual, 1)} cyc (${pct(Math.abs(residual) / p.cycles)})`],
     ["MACs / cycle", `${fmt(p.macs_per_cycle, 2)} of ${p.peak_macs_per_cycle}`],
     ["DRAM / SRAM bytes", `${fmt(p.dram_bytes)} / ${fmt(p.sram_bytes)}`],
     ["Weight residency", p.residency_regime || "unknown"],
@@ -576,7 +558,20 @@ function drawDetail() {
   ];
   const dl = el("dl", { class: "detail-list" });
   for (const [k, v] of rows) dl.append(el("dt", {}, k), el("dd", {}, v));
-  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p, state.report.workload), metrics, dl);
+  const details = el("details", { class: "config-details" });
+  if (open) details.setAttribute("open", "");
+  details.append(el("summary", {}, "Configuration results"), dl);
+  const { workload, seed, bytes_per_cycle, assumptions } = state.report;
+  const result = JSON.stringify({
+    seed, workload, bytes_per_cycle, assumptions,
+    evidence: { cycles: "simulated", area_au: "estimated", energy_pj: "modeled" },
+    configuration: p,
+  }, null, 2);
+  details.append(el("a", {
+    download: `chipforge-${configId(p)}.json`,
+    href: `data:application/json;charset=utf-8,${encodeURIComponent(result)}`,
+  }, "Download configuration JSON"));
+  box.replaceChildren(el("h3", { class: "sr-only" }, name(p)), drawArray(p, workload), metrics, details);
 }
 
 function visibleRows() {
@@ -685,6 +680,7 @@ function drawAssumptions() {
   box.append(el("p", {}, `Cycles come from a cycle-stepped Python simulator with a memory bus of ${state.report.bytes_per_cycle} B/cycle. Area is a linear estimate in arbitrary units; energy uses uncalibrated per-operation constants. ${a.evidence}.`));
   const consts = Object.entries(a).filter(([k]) => k !== "evidence").map(([k, v]) => `${k} = ${v}`).join(", ");
   box.append(el("p", {}, consts));
+  box.append(el("a", { href: "report.json" }, "Open the sweep report JSON"));
   box.append(el("p", {}, "All results come from simulation or analytical models. Hardware measurements are unavailable."));
   const baselineText = cal.baseline_coarse
     ? ` Coarse v1 baseline held-out max error: ${pct(cal.baseline_coarse.held_out_max_error)} (${cal.baseline_coarse.gate}).`
@@ -724,16 +720,6 @@ function init() {
   const rawUrl = (typeof window !== "undefined" && window.location)
     ? (window.location.hash || window.location.search || "")
     : "";
-  const preUrl = parseHashState(rawUrl, null);
-  applyTheme(preUrl.theme || readStoredTheme(), false, Boolean(preUrl.theme));
-  const themeBtn = $("themeToggle");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      applyTheme(state.theme === "dark" ? "light" : "dark", true);
-      syncHash();
-      announce(`Switched to ${state.theme} theme.`);
-    });
-  }
   state.report = load();
   if (!state.report) return;
   for (const id of ["xaxis", "yaxis"]) {
@@ -751,20 +737,24 @@ function init() {
     configs.replaceChildren(...state.report.points.map((p, i) => el("option", { value: i }, name(p))));
     configs.addEventListener("change", () => select(Number(configs.value)));
   }
-  if ($("calImproved")) {
-    $("calImproved").addEventListener("click", () => {
-      state.calVariant = "improved";
+  for (const [id, variant] of [["calImproved", "improved"], ["calCoarse", "coarse"]]) {
+    $(id)?.addEventListener("click", () => {
+      state.calVariant = variant;
+      drawGate();
       drawCalibration();
+      drawDetail();
       syncHash();
     });
   }
-  if ($("calCoarse")) {
-    $("calCoarse").addEventListener("click", () => {
-      state.calVariant = "coarse";
-      drawCalibration();
-      syncHash();
-    });
-  }
+  $("benchNav")?.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const heading = $(link.hash.slice(1));
+    if (!heading || $("app").hidden) return;
+    event.preventDefault();
+    heading.focus();
+    heading.scrollIntoView({ block: "start" });
+  });
   if ($("sensGroup")) {
     $("sensGroup").addEventListener("change", (e) => {
       state.sensGroup = SENS_KEYS.includes(e.target.value) ? e.target.value : "by_residency";
@@ -790,12 +780,14 @@ function init() {
   $("app").hidden = false;
   drawKpis();
   drawAssumptions();
+  drawGate();
   select(state.selected, { sync: false });
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("hashchange", () => {
       if (!state.report) return;
       applyUrlState(window.location.hash, state.report.points);
       syncControlsFromState();
+      drawGate();
       select(state.selected, { sync: false });
     });
   }
@@ -824,7 +816,6 @@ if (typeof globalThis !== "undefined") {
     parseHashState,
     syncHash,
     activeCalibration,
-    applyTheme,
     resetFilters,
     select,
     load,

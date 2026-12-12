@@ -1,12 +1,12 @@
 # PROGRESS (rewrite each session; newest state only; under 60 lines)
 
 ## Current goal
-Complete v3 silicon-instrument UI redesign on `agent/v3-design`: semantic dark/light tokens, workspace centered on design-space plot and linked configuration inspector, conceptual PE array diagram (labeled not RTL), accessibility/keyboard/reduced-motion verification, and refreshed README screenshots.
+Finish v4 walkthrough polish on `agent/v4-polish`: conceptual output-stationary PE array playback (Play/Pause, Step, Reset, labeled Conceptual / Not RTL), URL theme sharing and report validation fixes, clean roofline labels and tooltips, walkthrough notes (`docs/video-notes.md`), and refreshed README screenshots.
 
 ## What works (verified locally)
-- Cost model & report (`src/chipforge/costmodel.py`, `report.py`, `cli.py`): unchanged and passing; 48 simulated configs, closed-form partial-tile + scratchpad residency model, 10% calibration gate, residual/sensitivity diagnostics and coarse v1 baseline comparison.
-- Static dashboard (`src/chipforge/web/`, `dashboard/index.html`): semantic token system with sRGB hex fallbacks + OKLCH refinements across blueprint-graphite dark and warm engineering-paper light themes; KPI summary aligned across all 5 metrics; centerpiece scatter plot paired with linked `#configSelect` inspector and conceptual output-stationary PE array diagram (labeled conceptual / not RTL, static by default, opt-in diagonal wavefront omitted under `prefers-reduced-motion: reduce`); full-cell sortable table header buttons, roofline with haloed PE labels, calibration gate + Coarse v1 refused view, empty-filter reset, and `role="alert"` error recovery.
-- Design notes recorded in `docs/design/v3-silicon-instrument.md`; fresh README captures saved to `docs/images/` (`dashboard-desktop-dark.png`, `dashboard-desktop-light.png`, `dashboard-mobile.png`).
+- Cost model & report (`src/chipforge/costmodel.py`, `report.py`, `cli.py`): 48 simulated configs, closed-form partial-tile + scratchpad residency model, 10% calibration gate, residual/sensitivity diagnostics, and coarse v1 baseline comparison.
+- Static dashboard (`src/chipforge/web/`, `dashboard/index.html`): semantic dark/light tokens, 5-metric KPI summary, scatter plot paired with linked `#configSelect` inspector and conceptual output-stationary PE array diagram (`array.js`, labeled Conceptual / Not RTL, finite diagonal wavefront with Play/Pause, Step, and Reset; pauses offscreen/hidden and keeps static diagram + manual Step/Reset under `prefers-reduced-motion: reduce`), roofline with haloed PE labels above the bandwidth line and evidence-labeled tooltips, calibration gate + Coarse v1 refused view, explicit dark-theme URL hash sharing, and malformed-report validation (`role="alert"`).
+- Documentation & media: `docs/design/motion.md`, `docs/video-notes.md`, and refreshed screenshots in `docs/images/` (`dashboard-desktop-dark.png`, `dashboard-desktop-light.png`, `dashboard-mobile.png`).
 
 ## Results (seed 1234, from `python -m chipforge demo --no-open`)
 - 48 simulated configs (cycles 259..2,076; peak 30.9 inf/1k cyc at 8x16/128 B; smallest area 1,156 a.u. estimated; lowest energy 33,622 pJ modeled; Pareto front 17/48).
@@ -14,13 +14,9 @@ Complete v3 silicon-instrument UI redesign on `agent/v3-design`: semantic dark/l
 - Coarse v1 baseline on same split: held-out max/mean 31.9%/11.8% (RMSE 162.1 cyc, R2 0.8844), gate refused.
 
 ## Verification results (exact local runs)
-- `.venv\Scripts\python.exe -m ruff format --check .`: pass
-- `.venv\Scripts\python.exe -m ruff check .`: pass (0 issues)
-- `.venv\Scripts\python.exe -m mypy`: pass (0 issues in 23 source files)
-- `.venv\Scripts\python.exe -m pytest -q`: pass (91 passed)
-- `node --test tests/test_dashboard.mjs`: pass (12/12 passed)
-- `.venv\Scripts\python.exe scripts/guard.py docs | hygiene | diff --base origin/main | commits --base origin/main`: all ok
-- Playwright (Chrome) + axe-core at 1440px and 375px in dark and light themes, plus Coarse v1 refused, empty filter, and `prefers-reduced-motion: reduce`: 0 console errors, 0 horizontal/SVG overflow, 0 axe violations; keyboard skip link, chart arrow navigation, table header sorting, table row navigation, and conceptual flow toggle verified.
+- `./verify --full`: pass (`docs`, `hygiene`, `py-format`, `py-lint`, `py-types`, `py-tests` 91 passed, `guard`, `commits`)
+- `node --test tests/test_dashboard.mjs`: pass (15/15 passed)
+- Playwright (Chrome) + axe-core at 1440px (dark and light) and 375px (dark): 0 console errors, 0 horizontal overflow, 0 axe violations, tooltip cleared on chart click/redraw.
 
 ## Unavailable locally / still open
 - C runtime, SystemVerilog RTL, cocotb, Verilator and Yosys checks (no C/RTL/Verilator/Yosys/cocotb toolchain locally).

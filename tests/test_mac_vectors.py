@@ -52,7 +52,7 @@ def test_check_result_passes_only_when_clean() -> None:
     assert CheckResult("c", "mac", 5, 0).passed
     assert not CheckResult("c", "mac", 5, 1).passed
     assert not CheckResult("c", "mac", 0, 0).passed
-    assert CHECK_KINDS == ("requant", "mac")
+    assert CHECK_KINDS == ("requant", "mac", "array")
 
 
 def test_missing_compiler_and_simulator_raise(tmp_path: Path) -> None:

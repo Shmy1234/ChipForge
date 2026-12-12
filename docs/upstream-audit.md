@@ -18,6 +18,9 @@ Sources: cached metadata in `../.plans/build/upstream/*.json` plus the upstream 
 - Unit tests cover vector determinism, coverage of half-way ties for both signs, int8/int32 extremes, the hex format, packaged sources, and a missing simulator.
 - Simulator evidence: Icarus 11.0 (Debian package extracted under ignored `artifacts/`, run in WSL) passes 484/484. A mutant without the rounding term fails 112/484.
 
+## Round 3 addition
+- `pe_array.sv` is a 4x4 output-stationary array with skewed inputs. The tile file holds the arraysim skew schedule plus the expected accumulators and cycle count. Result: 27/27 tiles agree on outputs and cycles. A mutant that breaks the A-operand forwarding fails 22/27.
+
 ## Round 2 additions
 - C reference `src/chipforge/c/cf_ref.c` uses the same contract with an explicit floor shift, so it does not depend on implementation-defined `>>` of negative values. `cf_check requant|mac FILE` prints `RESULT`.
 - MAC vectors: 8 int8 lanes, an int32 bias, then requantization (208 vectors, including all -128 lanes and int32 bias extremes). RTL `mac_requant.sv` is a clocked accumulator that feeds `requant`.

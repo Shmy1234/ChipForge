@@ -6,7 +6,9 @@ from importlib import resources
 from pathlib import Path
 
 from chipforge.vectors import (
+    array_tiles,
     boundary_vectors,
+    format_array_tile,
     format_mac_vector,
     format_vector,
     mac_vectors,
@@ -14,11 +16,13 @@ from chipforge.vectors import (
     write_lines,
 )
 
-CHECK_KINDS = ("requant", "mac")
+CHECK_KINDS = ("requant", "mac", "array")
+C_KINDS = ("requant", "mac")
 RESULT_PATTERN = re.compile(r"RESULT total=(\d+) mismatches=(\d+)")
 RTL_BENCHES = {
     "requant": ("requant.sv", "requant_tb.sv"),
     "mac": ("requant.sv", "mac_requant.sv", "mac_requant_tb.sv"),
+    "array": ("pe_array.sv", "pe_array_tb.sv"),
 }
 
 
@@ -55,6 +59,9 @@ def write_check_vectors(out: Path, seed: int) -> dict[str, Path]:
         "requant": write_lines(
             [format_vector(v) for v in boundary_vectors(seed)], out / "requant_vectors.hex"
         ),
+        "array": write_lines(
+            [format_array_tile(t) for t in array_tiles(seed)], out / "array_tiles.hex"
+        ),
         "mac": write_lines(
             [format_mac_vector(v) for v in mac_vectors(seed)], out / "mac_vectors.hex"
         ),
@@ -62,10 +69,10 @@ def write_check_vectors(out: Path, seed: int) -> dict[str, Path]:
 
 
 def collect(
-    engine: str, run: Callable[[str, Path], str], files: dict[str, Path]
+    engine: str, run: Callable[[str, Path], str], files: dict[str, Path], kinds: tuple[str, ...]
 ) -> list[CheckResult]:
     results = []
-    for kind in CHECK_KINDS:
+    for kind in kinds:
         total, bad = parse_result(run(kind, files[kind]))
         results.append(CheckResult(engine, kind, total, bad))
     return results
@@ -86,7 +93,7 @@ def run_c_check(out: Path, seed: int, cc: str) -> list[CheckResult]:
         done = subprocess.run([str(binary), kind, str(path)], capture_output=True, text=True)
         return done.stdout
 
-    return collect("C", run, files)
+    return collect("C", run, files, C_KINDS)
 
 
 def run_rtl_check(out: Path, seed: int, iverilog: str, vvp: str) -> list[CheckResult]:
@@ -104,4 +111,4 @@ def run_rtl_check(out: Path, seed: int, iverilog: str, vvp: str) -> list[CheckRe
         )
         return done.stdout
 
-    return collect("RTL", run, files)
+    return collect("RTL", run, files, CHECK_KINDS)

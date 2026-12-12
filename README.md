@@ -115,6 +115,6 @@ On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/
 
 - The workload is synthetic and dense-only; there is no trained-model accuracy evaluation.
 - Calibration uses one seed and compares against the Python cycle-stepped simulator; RTL stalls and hardware memory latency are not yet modeled or measured.
-- Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. `chipforge desktop` opens a Tk workbench that runs the same report and checks. The full PE array RTL and RTL cycle agreement are pending.
+- Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. The RTL check also runs a 4x4 output-stationary PE array on 27 tiles and matches `arraysim` outputs and cycle counts. `chipforge desktop` opens a Tk workbench that runs the same report and checks. Configurable array sizes beyond 4x4 in RTL and scratchpad or DRAM timing are pending.
 - Area and energy are placeholder models; there is no synthesis result.
 - The C runtime, RTL tile, cocotb test and multi-fidelity search remain planned.

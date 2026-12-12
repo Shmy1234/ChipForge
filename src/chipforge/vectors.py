@@ -4,10 +4,13 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from chipforge.arraysim import pad, run_tile, skew_schedule
 from chipforge.errors import ChipForgeError
+from chipforge.model import Matrix
 from chipforge.quant import INT8_MAX, INT8_MIN, INT32_MAX, INT32_MIN, MAX_SHIFT, requantize
 
 RANDOM_VECTORS = 160
+Schedule = tuple[tuple[tuple[int, ...], tuple[int, ...]], ...]
 MAC_LANES = 8
 MAC_RANDOM_VECTORS = 96
 MAC_SPAN = MAC_LANES * 128 * 128
@@ -140,3 +143,52 @@ def resolve_tool(command: str, role: str) -> list[str]:
     if not parts or shutil.which(parts[0]) is None:
         raise RtlToolMissingError(f"{role} not found: {command}")
     return parts
+
+
+ARRAY_DIM = 4
+ARRAY_RANDOM_TILES = 24
+ARRAY_MAX_K = 8
+
+
+@dataclass(frozen=True, slots=True)
+class ArrayTile:
+    a: Matrix
+    b: Matrix
+    schedule: Schedule
+    acc: Matrix
+    cycles: int
+
+
+def make_array_tile(a: Matrix, b: Matrix) -> ArrayTile:
+    k = len(b)
+    schedule = tuple(
+        skew_schedule(pad(a, ARRAY_DIM, k), pad(b, k, ARRAY_DIM), ARRAY_DIM, ARRAY_DIM)
+    )
+    acc, cycles = run_tile(a, b, ARRAY_DIM, ARRAY_DIM)
+    return ArrayTile(a, b, schedule, acc, cycles)
+
+
+def filled(rows: int, cols: int, value: int) -> Matrix:
+    return tuple((value,) * cols for _ in range(rows))
+
+
+def array_tiles(seed: int) -> list[ArrayTile]:
+    rng = random.Random(seed)
+    k = ARRAY_MAX_K
+    tiles = [
+        make_array_tile(filled(ARRAY_DIM, k, INT8_MIN), filled(k, ARRAY_DIM, INT8_MIN)),
+        make_array_tile(filled(ARRAY_DIM, k, INT8_MAX), filled(k, ARRAY_DIM, INT8_MIN)),
+        make_array_tile(filled(1, 1, INT8_MIN), filled(1, 1, INT8_MAX)),
+    ]
+    for _ in range(ARRAY_RANDOM_TILES):
+        rows, depth, cols = rng.randint(1, ARRAY_DIM), rng.randint(1, k), rng.randint(1, ARRAY_DIM)
+        a = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(depth)) for _ in range(rows))
+        b = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(cols)) for _ in range(depth))
+        tiles.append(make_array_tile(a, b))
+    return tiles
+
+
+def format_array_tile(tile: ArrayTile) -> str:
+    steps = [" ".join(f"{v & 0xFF:02x}" for v in a_in + b_in) for a_in, b_in in tile.schedule]
+    acc = " ".join(f"{v & 0xFFFFFFFF:08x}" for row in tile.acc for v in row)
+    return "\n".join([f"{len(tile.schedule):x}", *steps, f"{acc} {tile.cycles:x}"])

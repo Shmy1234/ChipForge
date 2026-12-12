@@ -6,6 +6,8 @@ from importlib import resources
 from pathlib import Path
 
 from chipforge.vectors import (
+    array_kinds,
+    array_shape,
     array_tiles,
     boundary_vectors,
     format_array_tile,
@@ -16,13 +18,13 @@ from chipforge.vectors import (
     write_lines,
 )
 
-CHECK_KINDS = ("requant", "mac", "array")
+CHECK_KINDS = ("requant", "mac", *array_kinds())
 C_KINDS = ("requant", "mac")
 RESULT_PATTERN = re.compile(r"RESULT total=(\d+) mismatches=(\d+)")
+ARRAY_BENCH = ("pe_array.sv", "pe_array_tb.sv")
 RTL_BENCHES = {
     "requant": ("requant.sv", "requant_tb.sv"),
     "mac": ("requant.sv", "mac_requant.sv", "mac_requant_tb.sv"),
-    "array": ("pe_array.sv", "pe_array_tb.sv"),
 }
 
 
@@ -59,13 +61,23 @@ def write_check_vectors(out: Path, seed: int) -> dict[str, Path]:
         "requant": write_lines(
             [format_vector(v) for v in boundary_vectors(seed)], out / "requant_vectors.hex"
         ),
-        "array": write_lines(
-            [format_array_tile(t) for t in array_tiles(seed)], out / "array_tiles.hex"
-        ),
         "mac": write_lines(
             [format_mac_vector(v) for v in mac_vectors(seed)], out / "mac_vectors.hex"
         ),
+        **{kind: write_array_tiles(out, seed, kind) for kind in array_kinds()},
     }
+
+
+def write_array_tiles(out: Path, seed: int, kind: str) -> Path:
+    tiles = array_tiles(seed, *array_shape(kind))
+    return write_lines([format_array_tile(t) for t in tiles], out / f"{kind}.hex")
+
+
+def rtl_compile_args(kind: str) -> tuple[list[str], tuple[str, ...]]:
+    if kind in RTL_BENCHES:
+        return [], RTL_BENCHES[kind]
+    rows, cols = array_shape(kind)
+    return [f"-Ppe_array_tb.ROWS={rows}", f"-Ppe_array_tb.COLS={cols}"], ARRAY_BENCH
 
 
 def collect(
@@ -104,8 +116,9 @@ def run_rtl_check(out: Path, seed: int, iverilog: str, vvp: str) -> list[CheckRe
 
     def run(kind: str, path: Path) -> str:
         image = out / f"{kind}.vvp"
-        sources = [str(p) for p in package_files("rtl", RTL_BENCHES[kind])]
-        subprocess.run([*compiler, "-g2012", "-o", str(image), *sources], check=True)
+        params, bench = rtl_compile_args(kind)
+        sources = [str(p) for p in package_files("rtl", bench)]
+        subprocess.run([*compiler, "-g2012", *params, "-o", str(image), *sources], check=True)
         done = subprocess.run(
             [*runner, str(image), f"+vectors={path}"], check=True, capture_output=True, text=True
         )

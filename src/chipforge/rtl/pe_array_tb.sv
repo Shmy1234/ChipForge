@@ -1,6 +1,7 @@
-module pe_array_tb;
-  localparam int ROWS = 4;
-  localparam int COLS = 4;
+module pe_array_tb #(
+    parameter int ROWS = 4,
+    parameter int COLS = 4
+);
   logic clk = 0, clear = 0, en = 0;
   logic [ROWS*8-1:0] a_in;
   logic [COLS*8-1:0] b_in;

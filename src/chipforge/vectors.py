@@ -145,8 +145,8 @@ def resolve_tool(command: str, role: str) -> list[str]:
     return parts
 
 
-ARRAY_DIM = 4
-ARRAY_RANDOM_TILES = 24
+ARRAY_SIZES = (2, 4, 8, 16)
+ARRAY_RANDOM_TILES = 5
 ARRAY_MAX_K = 8
 
 
@@ -159,12 +159,10 @@ class ArrayTile:
     cycles: int
 
 
-def make_array_tile(a: Matrix, b: Matrix) -> ArrayTile:
+def make_array_tile(a: Matrix, b: Matrix, rows: int, cols: int) -> ArrayTile:
     k = len(b)
-    schedule = tuple(
-        skew_schedule(pad(a, ARRAY_DIM, k), pad(b, k, ARRAY_DIM), ARRAY_DIM, ARRAY_DIM)
-    )
-    acc, cycles = run_tile(a, b, ARRAY_DIM, ARRAY_DIM)
+    schedule = tuple(skew_schedule(pad(a, rows, k), pad(b, k, cols), rows, cols))
+    acc, cycles = run_tile(a, b, rows, cols)
     return ArrayTile(a, b, schedule, acc, cycles)
 
 
@@ -172,20 +170,29 @@ def filled(rows: int, cols: int, value: int) -> Matrix:
     return tuple((value,) * cols for _ in range(rows))
 
 
-def array_tiles(seed: int) -> list[ArrayTile]:
-    rng = random.Random(seed)
+def array_tiles(seed: int, rows: int, cols: int) -> list[ArrayTile]:
+    rng = random.Random(seed * 1000 + rows * 17 + cols)
     k = ARRAY_MAX_K
     tiles = [
-        make_array_tile(filled(ARRAY_DIM, k, INT8_MIN), filled(k, ARRAY_DIM, INT8_MIN)),
-        make_array_tile(filled(ARRAY_DIM, k, INT8_MAX), filled(k, ARRAY_DIM, INT8_MIN)),
-        make_array_tile(filled(1, 1, INT8_MIN), filled(1, 1, INT8_MAX)),
+        make_array_tile(filled(rows, k, INT8_MIN), filled(k, cols, INT8_MIN), rows, cols),
+        make_array_tile(filled(rows, k, INT8_MAX), filled(k, cols, INT8_MIN), rows, cols),
+        make_array_tile(filled(1, 1, INT8_MIN), filled(1, 1, INT8_MAX), rows, cols),
     ]
     for _ in range(ARRAY_RANDOM_TILES):
-        rows, depth, cols = rng.randint(1, ARRAY_DIM), rng.randint(1, k), rng.randint(1, ARRAY_DIM)
-        a = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(depth)) for _ in range(rows))
-        b = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(cols)) for _ in range(depth))
-        tiles.append(make_array_tile(a, b))
+        m, depth, n = rng.randint(1, rows), rng.randint(1, k), rng.randint(1, cols)
+        a = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(depth)) for _ in range(m))
+        b = tuple(tuple(rng.randint(INT8_MIN, INT8_MAX) for _ in range(n)) for _ in range(depth))
+        tiles.append(make_array_tile(a, b, rows, cols))
     return tiles
+
+
+def array_kinds() -> tuple[str, ...]:
+    return tuple(f"array_{r}x{c}" for r in ARRAY_SIZES for c in ARRAY_SIZES)
+
+
+def array_shape(kind: str) -> tuple[int, int]:
+    rows, cols = kind.removeprefix("array_").split("x")
+    return int(rows), int(cols)
 
 
 def format_array_tile(tile: ArrayTile) -> str:

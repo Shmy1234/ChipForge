@@ -820,6 +820,7 @@ const state = {
   calVariant: DEFAULTS.calVariant,
   sensGroup: DEFAULTS.sensGroup,
   theme: DEFAULTS.theme,
+  themeExplicit: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -865,8 +866,9 @@ function readStoredTheme() {
   return "dark";
 }
 
-function applyTheme(theme, persist = true) {
+function applyTheme(theme, persist = true, explicit = persist) {
   state.theme = theme === "light" ? "light" : "dark";
+  if (explicit) state.themeExplicit = true;
   document.documentElement.dataset.theme = state.theme;
   const btn = $("themeToggle");
   if (btn) {
@@ -883,7 +885,7 @@ function applyTheme(theme, persist = true) {
 
 function serializeHashState(s) {
   const params = new URLSearchParams();
-  if (s.theme && s.theme !== DEFAULTS.theme) params.set("theme", s.theme);
+  if (s.theme && (s.theme !== DEFAULTS.theme || s.themeExplicit)) params.set("theme", s.theme);
   if (s.x && s.x !== DEFAULTS.x) params.set("x", s.x);
   if (s.y && s.y !== DEFAULTS.y) params.set("y", s.y);
   if (s.frontOnly) params.set("front", "1");
@@ -948,7 +950,7 @@ function syncHash() {
 
 function applyUrlState(rawHash, points) {
   const parsed = parseHashState(rawHash, points);
-  if (parsed.theme) applyTheme(parsed.theme, false);
+  if (parsed.theme) applyTheme(parsed.theme, false, true);
   if (parsed.x) state.x = parsed.x;
   if (parsed.y) state.y = parsed.y;
   if (parsed.frontOnly !== undefined) state.frontOnly = parsed.frontOnly;
@@ -968,14 +970,29 @@ function syncControlsFromState() {
   if ($("sensGroup")) $("sensGroup").value = state.sensGroup;
 }
 
+const POSITIVE_FIELDS = ["rows", "cols", "scratch_bytes", "cycles", "intensity_macs_per_byte", "macs_per_cycle", "peak_macs_per_cycle"];
+const FINITE_FIELDS = ["area_au", "energy_pj", "throughput_per_kcycle", "predicted_cycles", "dram_bytes", "sram_bytes", "compute_cycles", "load_cycles"];
+
+function isValidPoint(p) {
+  if (!p || typeof p !== "object") return false;
+  if (!POSITIVE_FIELDS.every((k) => typeof p[k] === "number" && Number.isFinite(p[k]) && p[k] > 0)) return false;
+  return FINITE_FIELDS.every((k) => typeof p[k] === "number" && Number.isFinite(p[k]));
+}
+
 function load() {
   try {
     const report = JSON.parse($("report").textContent);
     if (!report || !Array.isArray(report.points) || report.points.length === 0) {
       throw new Error("The report contains no configurations.");
     }
-    if (!report.workload?.dims?.length || !report.budget || !report.calibration || !report.model_driven || !report.assumptions) {
+    if (!Array.isArray(report.workload?.dims) || report.workload.dims.length < 2 || !report.budget || !report.calibration || !report.model_driven || !report.assumptions) {
       throw new Error("The report is missing workload or calibration data.");
+    }
+    if (!report.workload.dims.every((d) => typeof d === "number" && Number.isFinite(d) && d > 0) || !(report.workload.batch > 0) || !(report.bytes_per_cycle > 0)) {
+      throw new Error("The workload has invalid dimensions or metrics.");
+    }
+    if (!report.points.every(isValidPoint)) {
+      throw new Error("A configuration has invalid dimensions or metrics.");
     }
     return report;
   } catch (e) {
@@ -1014,6 +1031,7 @@ function chartWidth(id, fallback) {
 }
 
 function frame(host, w, h, m, xs, ys, xlabel, ylabel, xticks, yticks) {
+  hideTip();
   host.replaceChildren();
   const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, role: "group", "aria-label": `${ylabel} against ${xlabel}` });
   for (const t of xticks) {
@@ -1145,15 +1163,17 @@ function drawRoofline() {
     const ridge = peak / bw;
     const x1 = ridge <= xmax ? xs(Math.max(xmin, ridge)) : Math.max(m.l, w - m.r - 56);
     svg.append(svgEl("line", { x1, x2: w - m.r, y1: ys(peak), y2: ys(peak), class: "roof-guide" }));
-    svg.append(svgEl("text", { x: w - m.r - 3, y: ys(peak) - 4, "text-anchor": "end", class: "roof-label" }, `${peak} PEs`));
   }
   if (bwEnd > bwStart) {
     svg.append(svgEl("line", { x1: xs(bwStart), y1: ys(bw * bwStart), x2: xs(bwEnd), y2: ys(bw * bwEnd), class: "bandwidth-guide" }));
   }
+  for (const peak of peaks) {
+    svg.append(svgEl("text", { x: w - m.r - 3, y: ys(peak) - 4, "text-anchor": "end", class: "roof-label", "aria-hidden": "true" }, `${peak} PEs`));
+  }
   const navOrder = pts.map((p, i) => i).sort((a, b) => (pts[a].intensity_macs_per_byte - pts[b].intensity_macs_per_byte) || (pts[a].macs_per_cycle - pts[b].macs_per_cycle));
   for (const i of navOrder.filter((index) => index !== state.selected).concat(state.selected)) {
     const p = pts[i];
-    const detail = `${name(p)}, ${fmt(p.intensity_macs_per_byte, 2)} MACs per DRAM byte, ${fmt(p.macs_per_cycle, 2)} MACs per cycle, ${p.on_front ? "Pareto front" : "dominated"}`;
+    const detail = `${name(p)}, ${fmt(p.intensity_macs_per_byte, 2)} MACs per DRAM byte (modeled), ${fmt(p.macs_per_cycle, 2)} MACs per cycle (simulated), ${p.on_front ? "Pareto front" : "dominated"}`;
     dot(svg, p, i, xs(p.intensity_macs_per_byte), ys(p.macs_per_cycle), 4.5, p.on_front ? "front" : "rest", "roofline", navOrder, detail);
   }
 }
@@ -1484,7 +1504,7 @@ function init() {
     ? (window.location.hash || window.location.search || "")
     : "";
   const preUrl = parseHashState(rawUrl, null);
-  applyTheme(preUrl.theme || readStoredTheme(), false);
+  applyTheme(preUrl.theme || readStoredTheme(), false, Boolean(preUrl.theme));
   const themeBtn = $("themeToggle");
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {

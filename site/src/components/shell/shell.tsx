@@ -194,9 +194,10 @@ export function Shell({
           >
             <Menu />
           </button>
-          <button aria-label="Search pages" onClick={() => show(false)}>
+          <button aria-keyshortcuts="Control+K" onClick={() => show(false)}>
             <Search size={17} />
-            <span>Ctrl K</span>
+            <span>Search pages</span>
+            <kbd>Ctrl K</kbd>
           </button>
           <Theme />
           <button onClick={() => show(true)}>

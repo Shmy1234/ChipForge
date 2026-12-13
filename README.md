@@ -36,6 +36,17 @@ The non-bus-aligned experiment uses the same report API with explicit dimensions
 python -c "from chipforge.report import ReportSettings, build_report; import json; print(json.dumps(build_report(ReportSettings(seed=1234, dims=(13, 19, 7))), indent=2))"
 ```
 
+### Site run library
+
+The website serves a seeded library of 192 runs produced by `desktop/engine.py seed`: the same 48 array configurations over four synthetic workloads (seed `1234`). CI regenerates it and fails if a single byte changes. All values are simulated cycles from the Python simulator.
+
+| Workload | Cycles, smallest to fastest array | Speedup | Fastest array | Pareto front | Held-out model error vs coarse baseline |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `mlp-s` (16 -> 24 -> 10) | 2,076 to 259 | 8.0x | 8x16 / 128 B | 17 of 48 | 0.0% vs 31.9% |
+| `mlp-m` (32 -> 64 -> 16) | 9,696 to 883 | 11.0x | 8x16 / 128 B | 8 of 48 | 0.0% vs 29.0% |
+| `deep` (64 -> 32 -> 32 -> 10) | 10,620 to 987 | 10.8x | 8x16 / 128 B | 10 of 48 | 0.0% vs 26.3% |
+| `bottleneck` (8 -> 128 -> 8) | 6,960 to 847 | 8.2x | 8x16 / 128 B | 8 of 48 | 0.0% vs 15.3% |
+
 ## Key Engineering Highlights & Tradeoffs
 
 - **Hardware and memory co-design.** Output-stationary accumulation, partial tiles, scratchpad residency and DRAM/SRAM traffic expose why a larger array does not automatically win. The sweep covers rows/columns `{2, 4, 8, 16}` and scratchpads `{128, 256, 512}` B.
@@ -134,3 +145,9 @@ python scripts/synthesize.py
 The sequential Yosys sweep reads the checkout's PE RTL and runs hierarchy checks, process conversion, optimization and structural checks. It writes `artifacts/synthesis/pe_array.json` after all 16 shapes pass. Each PE has one signed 8x8 multiply with a 16-bit result and one 32-bit accumulator. Unused edge forwarding registers are optimized away. The checker expects the width-specific generic cell names emitted by Yosys 0.23. A different optimization or naming convention requires review. These counts provide no timing, physical area or power measurement.
 
 For a Windows x64 build install the current project and PyInstaller in a fresh Python 3.11 environment, run `python packaging/build_desktop.py`, then run `./packaging/verify_desktop.ps1` in PowerShell. Optionally pass `-Zig C:\tools\zig\zig.exe` to include the C check. The smoke test extracts into a temporary directory, restricts PATH and checks documents, sources, report, vectors and missing-tool exits.
+
+## Companion site and Tauri workbench
+
+See the [site setup](site/README.md) for the hosted design library and guest demo. The desktop UI bundles the same workbench and a Python simulator sidecar. Install the Rust MSVC toolchain, Windows SDK, WebView2, Node 24 and Python 3.11. Run `npm --prefix site ci`, install the Python project and PyInstaller in `.venv`, then run `./desktop/build.ps1` from PowerShell in the repository root. NSIS output is under `desktop/target/release/bundle/nsis`. The installer is unsigned. Windows SmartScreen may warn about the unknown publisher. Verify the download and build from source if unsure.
+
+Set CHIPFORGE_URL to the HTTPS site origin before building for deployment. Local builds use http://localhost:3169. Run locally works offline. To connect, sign in on the site, open Settings and get a device code. Enter the code within five minutes. Only Push to Library sends the selected result. Closing the app forgets the credential.

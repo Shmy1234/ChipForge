@@ -1,0 +1,99 @@
+name: ChipForge site
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: chipforge_dev
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:localtest@localhost:5432/chipforge_dev
+      BETTER_AUTH_URL: http://localhost:3169
+      GUEST_DAILY_AI_LIMIT: '2'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: PYTHONPATH=src python desktop/engine.py seed && git diff --exit-code site/data/runs
+      - working-directory: site
+        run: |
+          npm ci
+          npm run migrate
+          npm run seed
+          npm run lint
+          npm run types
+          npm test
+          npm run build
+          npm run e2e
+          mkdir -p ../artifacts
+          node scripts/audit.mjs
+      - if: github.event_name == 'pull_request'
+        working-directory: site
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_DB_NAME: ${{ secrets.NEON_DB_NAME }}
+          NEON_ROLE_NAME: ${{ secrets.NEON_ROLE_NAME }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          if [ -n "$NEON_API_KEY" ] && [ -n "$NEON_PROJECT_ID" ]; then
+            BRANCH_NAME="preview-pr-${PR_NUMBER}"
+            DB_NAME="${NEON_DB_NAME:-neondb}"
+            ROLE_NAME="${NEON_ROLE_NAME:-neondb_owner}"
+            API="https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}"
+            BRANCH_ID=$(curl -fsSL -H "Authorization: Bearer ${NEON_API_KEY}" "${API}/branches" | jq -r --arg n "$BRANCH_NAME" '.branches[] | select(.name == $n) | .id' | head -n 1)
+            if [ -z "$BRANCH_ID" ]; then
+              BRANCH_ID=$(curl -fsSL -X POST -H "Authorization: Bearer ${NEON_API_KEY}" -H "Content-Type: application/json" -d "{\"branch\":{\"name\":\"${BRANCH_NAME}\"},\"endpoints\":[{\"type\":\"read_write\"}]}" "${API}/branches" | jq -r '.branch.id')
+            fi
+            DATABASE_URL=$(curl -fsSL -H "Authorization: Bearer ${NEON_API_KEY}" "${API}/connection_uri?branch_id=${BRANCH_ID}&database_name=${DB_NAME}&role_name=${ROLE_NAME}" | jq -r '.uri')
+            export DATABASE_URL
+            npm run migrate
+            npm run seed
+          fi
+      - if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        working-directory: site
+        env:
+          DATABASE_URL: ${{ secrets.CHIPFORGE_DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            npm run migrate
+            npm run seed
+          fi
+  preview-db-cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          if [ -n "$NEON_API_KEY" ] && [ -n "$NEON_PROJECT_ID" ]; then
+            BRANCH_NAME="preview-pr-${PR_NUMBER}"
+            API="https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}"
+            BRANCH_ID=$(curl -fsSL -H "Authorization: Bearer ${NEON_API_KEY}" "${API}/branches" | jq -r --arg n "$BRANCH_NAME" '.branches[] | select(.name == $n) | .id' | head -n 1)
+            if [ -n "$BRANCH_ID" ]; then
+              curl -fsSL -X DELETE -H "Authorization: Bearer ${NEON_API_KEY}" "${API}/branches/${BRANCH_ID}" >/dev/null
+            fi
+          fi

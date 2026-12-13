@@ -401,7 +401,10 @@ function Compare({
         </label>
       </div>
       {grid
-        .filter((p) => !front || p.on_front)
+        .filter(
+          (p) =>
+            p.workload === (r.workload || "mlp-s") && (!front || p.on_front),
+        )
         .sort((a, b) => a[metric] - b[metric])
         .map((p) => (
           <Link

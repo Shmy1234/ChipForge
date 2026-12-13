@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
-import { choose, grid, title, type Run } from "../../grid";
+import { choose, grid, title, workloads, type Run } from "../../grid";
 export function Evidence({ r }: { r: Run }) {
   return (
     <section className="evidence">
       <div>
-        <p className="kicker">Synthetic INT8 · seed {r.seed}</p>
+        <p className="kicker">
+          Synthetic INT8 · {r.workload || "mlp-s"} · seed {r.seed}
+        </p>
         <h2>{title(r)}</h2>
         <div
           className="matrix"
@@ -50,10 +52,23 @@ export function Workbench({
   action: (r: Run) => React.ReactNode;
 }) {
   const [settings, set] = useState(initial);
-  const r = choose(settings.rows, settings.cols, settings.bytes, live)!;
+  const r = choose(settings, live)!;
   return (
     <>
       <div className="row pick">
+        {!live && (
+          <label>
+            Workload
+            <select
+              value={settings.workload}
+              onChange={(e) => set({ ...settings, workload: e.target.value })}
+            >
+              {workloads.map((w) => (
+                <option key={w}>{w}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {(["rows", "cols", "bytes"] as const).map((key, i) => (
           <label key={key}>
             {["Rows", "Columns", "Scratchpad (B)"][i]}

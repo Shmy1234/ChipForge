@@ -1,15 +1,34 @@
 import data from "../data/runs/grid.json";
 export const grid = data;
 export type Run = (typeof grid)[number];
+export const workloads = [...new Set(grid.map((r) => r.workload))];
 export const title = (r: Run) =>
-  r.rows + " × " + r.cols + " / " + r.bytes + " B";
-export const choose = (rows: number, cols: number, bytes: number, set = grid) =>
-  set.find((r) => r.rows === rows && r.cols === cols && r.bytes === bytes);
+  r.rows +
+  " × " +
+  r.cols +
+  " / " +
+  r.bytes +
+  " B" +
+  (r.workload === workloads[0] ? "" : " · " + r.workload);
+export const choose = (
+  s: Pick<Run, "rows" | "cols" | "bytes" | "workload">,
+  set = grid,
+) =>
+  set.find(
+    (r) =>
+      r.rows === s.rows &&
+      r.cols === s.cols &&
+      r.bytes === s.bytes &&
+      (set !== grid || r.workload === s.workload),
+  );
 export const alternative = (r: Run) =>
   grid
-    .filter((p) => p.id !== r.id && p.on_front)
+    .filter((p) => p.id !== r.id && p.on_front && p.workload === r.workload)
     .sort((a, b) =>
-      r.cycles > Math.min(...grid.map((p) => p.cycles))
+      r.cycles >
+      Math.min(
+        ...grid.filter((p) => p.workload === r.workload).map((p) => p.cycles),
+      )
         ? a.cycles - b.cycles
         : a.energy_pj - b.energy_pj,
     )[0];

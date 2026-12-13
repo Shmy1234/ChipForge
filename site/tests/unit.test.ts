@@ -5,12 +5,16 @@ import {
   type TurnstileApi,
 } from "../src/components/ui/challenge";
 test("all configurations resolve and have a faster or lower-energy alternative", () => {
-  expect(grid.length).toBe(48);
+  expect(grid.length).toBe(192);
+  expect(new Set(grid.map((r) => r.id)).size).toBe(grid.length);
   for (const r of grid) {
-    expect(choose(r.rows, r.cols, r.bytes)).toEqual(r);
+    expect(choose(r)).toEqual(r);
     expect(alternative(r).id).not.toBe(r.id);
+    expect(alternative(r).workload).toBe(r.workload);
   }
-  expect(choose(0, 0, 0)).toBeUndefined();
+  expect(
+    choose({ rows: 0, cols: 0, bytes: 0, workload: "mlp-s" }),
+  ).toBeUndefined();
 });
 test("turnstile lifecycle mounts explicitly, resets after submission and removes on unmount", () => {
   const tokens: string[] = [];

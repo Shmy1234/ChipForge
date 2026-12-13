@@ -1,0 +1,53 @@
+{
+  "name": "chipforge-web",
+  "private": true,
+  "scripts": {
+    "build": "next build --webpack",
+    "start": "next start",
+    "dev": "next dev",
+    "lint": "eslint src scripts tests",
+    "types": "tsc --noEmit",
+    "test": "vitest run tests/unit.test.ts",
+    "seed": "node --env-file-if-exists=.env --import tsx scripts/seed-runs.ts",
+    "e2e": "playwright test",
+    "desktop": "vite build native --outDir ../../desktop/web --emptyOutDir",
+    "migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "latest",
+    "@fontsource-variable/space-grotesk": "latest",
+    "@fontsource/ibm-plex-mono": "latest",
+    "@neondatabase/serverless": "latest",
+    "@tauri-apps/api": "latest",
+    "better-auth": "latest",
+    "drizzle-orm": "latest",
+    "lucide-react": "latest",
+    "motion": "latest",
+    "next": "16",
+    "openai": "latest",
+    "postgres": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "latest",
+    "@playwright/test": "latest",
+    "@tailwindcss/postcss": "latest",
+    "@tauri-apps/cli": "2",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "drizzle-kit": "latest",
+    "eslint": "9",
+    "eslint-config-next": "latest",
+    "lighthouse": "latest",
+    "prettier": "latest",
+    "sharp": "latest",
+    "tailwindcss": "latest",
+    "tsx": "latest",
+    "typescript": "5.9.3",
+    "vite": "latest",
+    "vitest": "latest"
+  }
+}

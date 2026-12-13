@@ -1,0 +1,57 @@
+name: ChipForge site
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: chipforge_dev
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:localtest@localhost:5432/chipforge_dev
+      BETTER_AUTH_URL: http://localhost:3169
+      GUEST_DAILY_AI_LIMIT: '2'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: PYTHONPATH=src python desktop/engine.py seed && git diff --exit-code site/data/runs
+      - working-directory: site
+        run: |
+          npm ci
+          npm run migrate
+          npm run seed
+          npm run lint
+          npm run types
+          npm test
+          npm run build
+          npm run e2e
+          mkdir -p ../artifacts
+          node scripts/audit.mjs
+      - if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        working-directory: site
+        env:
+          DATABASE_URL: ${{ secrets.CHIPFORGE_DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            npm run migrate
+            npm run seed
+          fi

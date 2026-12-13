@@ -44,3 +44,29 @@ export type Item = {
   updated: string;
 };
 export const guest = "guest@demo.invalid";
+const by = (w: string) => grid.filter((r) => r.workload === w);
+const speedup = (w: string) =>
+  Math.max(...by(w).map((r) => r.cycles)) /
+  Math.min(...by(w).map((r) => r.cycles));
+export const headline = [
+  [
+    String(grid.length),
+    "simulated designs across " + workloads.length + " workloads",
+  ],
+  [
+    Math.max(...workloads.map(speedup)).toFixed(1) + "×",
+    "fewer cycles from the smallest to the fastest array",
+  ],
+  [
+    (Math.max(...grid.map((r) => r.error)) * 100).toFixed(1) + "%",
+    "held-out cycle model error, against " +
+      Math.round(Math.min(...grid.map((r) => r.coarse)) * 100) +
+      "–" +
+      Math.round(Math.max(...grid.map((r) => r.coarse)) * 100) +
+      "% for the coarse baseline",
+  ],
+  [
+    String(grid.filter((r) => r.on_front).length),
+    "designs on their workload's Pareto front of cycles, area and energy",
+  ],
+];

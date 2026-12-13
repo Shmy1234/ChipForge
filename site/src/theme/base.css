@@ -553,3 +553,18 @@ dd {
     transform: none !important;
   }
 }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.stats dt {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.stats dd {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}

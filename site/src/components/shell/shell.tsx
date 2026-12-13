@@ -14,6 +14,7 @@ import {
   Settings,
   Download,
 } from "lucide-react";
+import { Stats } from "@/components/ui/stats";
 import { grid, examples, title, type Run, type Item } from "@/grid";
 import { Theme } from "../ui/controls";
 import { Brand } from "../brand/brand";
@@ -230,6 +231,8 @@ export function Shell({
                     items[0].updated.slice(0, 10)
                   : "Save a run to see your metrics."}
               </p>
+              <h2>Run library</h2>
+              <Stats />
               <h2>Recent runs</h2>
               {saved.slice(0, 5).map((i) => (
                 <Link

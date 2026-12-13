@@ -41,9 +41,27 @@ export default async function Info({
           >
             View releases
           </Link>
+          <h2>Desktop app</h2>
+          <ul>
+            <li>
+              Windows x64 build with the Python simulator bundled, so every run
+              is computed live on your machine.
+            </li>
+            <li>
+              Choose any seed. The website only shows the pre-computed library
+              for seed 1234.
+            </li>
+            <li>
+              Pair with a code from Settings, then use Push to Library on a run.
+              Nothing uploads automatically.
+            </li>
+          </ul>
+          <h2>Command line</h2>
           <p>
-            For the CLI, install from the repository and run{" "}
-            <code>python -m chipforge report</code>.
+            Clone the repository, install it with <code>pip install -e .</code>{" "}
+            and run <code>python -m chipforge report</code> for the full sweep,
+            or <code>python desktop/engine.py seed</code> to rebuild the site
+            run library.
           </p>
           <Link prefetch={false} href="https://github.com/Shmy1234/ChipForge">
             Installation instructions

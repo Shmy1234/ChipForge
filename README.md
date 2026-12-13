@@ -36,6 +36,17 @@ The non-bus-aligned experiment uses the same report API with explicit dimensions
 python -c "from chipforge.report import ReportSettings, build_report; import json; print(json.dumps(build_report(ReportSettings(seed=1234, dims=(13, 19, 7))), indent=2))"
 ```
 
+### Site run library
+
+The website serves a seeded library of 192 runs produced by `desktop/engine.py seed`: the same 48 array configurations over four synthetic workloads (seed `1234`). CI regenerates it and fails if a single byte changes. All values are simulated cycles from the Python simulator.
+
+| Workload | Cycles, smallest to fastest array | Speedup | Fastest array | Pareto front | Held-out model error vs coarse baseline |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `mlp-s` (16 -> 24 -> 10) | 2,076 to 259 | 8.0x | 8x16 / 128 B | 17 of 48 | 0.0% vs 31.9% |
+| `mlp-m` (32 -> 64 -> 16) | 9,696 to 883 | 11.0x | 8x16 / 128 B | 8 of 48 | 0.0% vs 29.0% |
+| `deep` (64 -> 32 -> 32 -> 10) | 10,620 to 987 | 10.8x | 8x16 / 128 B | 10 of 48 | 0.0% vs 26.3% |
+| `bottleneck` (8 -> 128 -> 8) | 6,960 to 847 | 8.2x | 8x16 / 128 B | 8 of 48 | 0.0% vs 15.3% |
+
 ## Key Engineering Highlights & Tradeoffs
 
 - **Hardware and memory co-design.** Output-stationary accumulation, partial tiles, scratchpad residency and DRAM/SRAM traffic expose why a larger array does not automatically win. The sweep covers rows/columns `{2, 4, 8, 16}` and scratchpads `{128, 256, 512}` B.

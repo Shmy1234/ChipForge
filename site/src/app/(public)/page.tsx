@@ -2,6 +2,7 @@ import { Snow } from "@/components/scenery/snow";
 import { Demo } from "@/components/ui/controls";
 import { Cases } from "@/components/scenery/cases";
 import { grid } from "@/grid";
+import { Stats } from "@/components/ui/stats";
 export default function Home() {
   return (
     <main>
@@ -13,6 +14,7 @@ export default function Home() {
             Compare {grid.length} simulated designs. See how array size and
             scratchpad memory change cycles, estimated area and modeled energy.
           </p>
+          <Stats />
           <Demo />
         </div>
         <Snow />

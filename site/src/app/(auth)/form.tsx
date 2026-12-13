@@ -15,6 +15,7 @@ export function Login({
   copy: string;
 }) {
   const [message, say] = useState("");
+  const [resetKey, setResetKey] = useState(0);
   const target =
     "/app" + (copy ? "/library?copy=" + encodeURIComponent(copy) : "");
   async function submit(path: string, data: object, token = "") {
@@ -31,6 +32,8 @@ export function Login({
       location.assign(result.url || target);
     } catch {
       say("Check your connection and try again.");
+    } finally {
+      if (signup) setResetKey((n) => n + 1);
     }
   }
   return (
@@ -81,7 +84,7 @@ export function Login({
             autoComplete={signup ? "new-password" : "current-password"}
           />
         </label>
-        {signup && <Challenge siteKey={siteKey} />}
+        {signup && <Challenge siteKey={siteKey} resetKey={resetKey} />}
         <button>{signup ? "Sign up" : "Sign in"}</button>
         <span role="status">{message}</span>
       </form>

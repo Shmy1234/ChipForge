@@ -19,6 +19,7 @@ export function Ask({
   const [answer, say] = useState("");
   const [links, cite] = useState<string[]>([]);
   const [busy, wait] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
   return (
     <>
       <h2>Ask about a design</h2>
@@ -56,6 +57,7 @@ export function Ask({
             say("Check your connection and retry.");
           } finally {
             wait(false);
+            setResetKey((n) => n + 1);
           }
         }}
       >
@@ -89,7 +91,7 @@ export function Ask({
             defaultValue="Which change would reduce cycles, and what would it cost?"
           />
         </label>
-        <Challenge siteKey={siteKey} />
+        <Challenge siteKey={siteKey} resetKey={resetKey} />
         <button className="primary" disabled={busy}>
           {busy ? "Checking design…" : "Ask AI"}
         </button>

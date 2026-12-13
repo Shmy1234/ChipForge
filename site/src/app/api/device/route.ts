@@ -10,7 +10,7 @@ const shape = Object.fromEntries(
   Object.entries(grid[0]).map(([k, v]) => [
     k,
     Array.isArray(v)
-      ? z.array(z.number()).length(3)
+      ? z.array(z.number().int().positive()).min(2).max(8)
       : typeof v === "number"
         ? z.number().nonnegative().max(1e12)
         : typeof v === "boolean"

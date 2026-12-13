@@ -56,5 +56,9 @@ export async function library(owner: string) {
       .from(items)
       .where(eq(items.owner, owner))
       .orderBy(desc(items.updated))
-  ).map((r) => ({ ...r, updated: r.updated.toISOString() }));
+  ).map((r) => ({
+    ...r,
+    run: r.run && { ...r.run, workload: r.run.workload || "mlp-s" },
+    updated: r.updated.toISOString(),
+  }));
 }

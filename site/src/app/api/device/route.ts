@@ -62,18 +62,21 @@ export async function POST(req: Request) {
   }
   const [device] = await db.select().from(devices).where(valid);
   if (!device || device.owner === demoId) return fail("Pair again.", 403);
-  const parsed = z.object(shape).strict().safeParse(body.run);
+  const run = { workload: "mlp-s", ...body.run };
+  const parsed = z.object(shape).strict().safeParse(run);
   if (
     !parsed.success ||
     !grid.some(
       (r) =>
-        r.id === body.run.id &&
-        r.rows === body.run.rows &&
-        r.cols === body.run.cols &&
-        r.bytes === body.run.bytes,
+        r.id === run.id &&
+        r.rows === run.rows &&
+        r.cols === run.cols &&
+        r.bytes === run.bytes &&
+        r.workload === run.workload &&
+        r.dims.join() === run.dims.join(),
     )
   )
     return fail("Invalid design.");
-  await db.insert(items).values(item(device.owner, body.run));
+  await db.insert(items).values(item(device.owner, run));
   return Response.json({ ok: true });
 }

@@ -51,7 +51,7 @@ const speedup = (w: string) =>
 export const headline = [
   [
     String(grid.length),
-    "simulated designs across " + workloads.length + " workloads",
+    "simulated runs across " + workloads.length + " workloads",
   ],
   [
     Math.max(...workloads.map(speedup)).toFixed(1) + "×",

@@ -149,22 +149,32 @@ export function Snow({ still = false }: { still?: boolean }) {
             strokeWidth="4"
           />
           <rect x="96" y="96" width="256" height="256" fill="url(#array)" />
-        </g>
-      </svg>
-      {[0, 1].map((n) => (
-        <div key={n} className="flakes">
           {Array.from({ length: 64 }, (_, i) => (
-            <i
+            <rect
               key={i}
-              style={{
-                left: ((i * 47 + n * 13) % 99) + "%",
-                top: ((i * i * 17 + i * 3 + n * 7) % 100) + "%",
-                width: 2 + (i % 5),
-              }}
+              className="pe"
+              x={98 + (i % 8) * 32}
+              y={98 + Math.floor(i / 8) * 32}
+              width="28"
+              height="28"
+              style={
+                { "--d": (i % 8) + Math.floor(i / 8) } as React.CSSProperties
+              }
             />
           ))}
-        </div>
-      ))}
+          {Array.from({ length: 8 }, (_, i) => (
+            <g key={i} style={{ "--d": i } as React.CSSProperties}>
+              <circle className="packet west" cx="96" cy={112 + i * 32} r="5" />
+              <circle
+                className="packet north"
+                cx={112 + i * 32}
+                cy="96"
+                r="5"
+              />
+            </g>
+          ))}
+        </g>
+      </svg>
     </div>
   );
 }

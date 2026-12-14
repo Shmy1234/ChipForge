@@ -58,12 +58,14 @@ export const headline = [
     "fewer cycles from the smallest to the fastest array",
   ],
   [
-    (Math.max(...grid.map((r) => r.error)) * 100).toFixed(1) + "%",
-    "held-out cycle model error, against " +
+    Math.max(...grid.map((r) => r.error))
+      ? (Math.max(...grid.map((r) => r.error)) * 100).toFixed(1) + "%"
+      : "Exact",
+    "held-out cycle fit: the model shares the simulator's compute and load terms; the coarse baseline is off by " +
       Math.round(Math.min(...grid.map((r) => r.coarse)) * 100) +
       "–" +
       Math.round(Math.max(...grid.map((r) => r.coarse)) * 100) +
-      "% for the coarse baseline",
+      "%",
   ],
   [
     String(grid.filter((r) => r.on_front).length),

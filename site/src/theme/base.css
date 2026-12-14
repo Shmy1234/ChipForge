@@ -237,32 +237,68 @@ dd {
   display: block;
   transform: translateY(var(--shift, 0));
 }
-.flakes {
-  position: absolute;
-  inset: 0;
-  animation: fall 15s linear infinite;
+.pe {
+  fill: #ffd29a;
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: fire 3.2s calc(var(--d) * 0.11s) ease-out infinite;
 }
-.flakes:last-child {
-  animation-duration: 23s;
-  opacity: 0.72;
-  animation-delay: -6s;
+.packet {
+  fill: #fff3df;
+  filter: drop-shadow(0 0 4px #ffb066);
+  animation: 3.2s calc(var(--d) * 0.11s) cubic-bezier(0.5, 0, 0.5, 1) infinite;
 }
-.flakes i {
-  position: absolute;
-  aspect-ratio: 1;
-  background: white;
-  border-radius: 50%;
-  box-shadow: 0 -500px white;
+.west {
+  animation-name: west;
 }
-.flakes {
-  height: 500px;
+.north {
+  animation-name: north;
 }
-.paused .flakes {
+.paused .pe,
+.paused .packet {
   animation-play-state: paused;
 }
-@keyframes fall {
-  to {
-    transform: translate(24px, 500px);
+@keyframes fire {
+  8% {
+    opacity: 0.85;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes west {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateX(256px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(256px);
+    opacity: 0;
+  }
+}
+@keyframes north {
+  0% {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(256px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(256px);
+    opacity: 0;
   }
 }
 .cases {
@@ -555,16 +591,115 @@ dd {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 14px;
   margin: 1.5rem 0;
 }
+.stats div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 18px 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 55%
+    ),
+    color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(6px);
+  animation: rise 0.7s calc(var(--i) * 90ms) cubic-bezier(0.2, 0.8, 0.2, 1)
+    backwards;
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.stats div:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
+  box-shadow: 0 14px 30px -18px
+    color-mix(in srgb, var(--accent) 70%, transparent);
+}
 .stats dt {
-  font-size: 1.75rem;
-  font-weight: 700;
+  font:
+    700 clamp(28px, 2.6vw, 38px) / 1 var(--display),
+    sans-serif;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 .stats dd {
   margin: 0;
-  font-size: 0.875rem;
-  opacity: 0.8;
+  text-align: left;
+  font:
+    14px/1.45 var(--body),
+    sans-serif;
+  color: var(--muted);
+}
+body:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      60% 50% at 85% 0%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 40% at 0% 100%,
+      color-mix(in srgb, var(--accent) 6%, transparent),
+      transparent 70%
+    );
+}
+body:after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+main {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.hero h1 {
+  background: linear-gradient(100deg, var(--ink) 55%, var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.cases img {
+  border-radius: 10px;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.35s;
+}
+.cases img:hover {
+  transform: perspective(900px) rotateY(-4deg) rotateX(2deg) translateY(-4px);
+  box-shadow: 0 24px 50px -28px color-mix(in srgb, var(--accent) 80%, black);
+}
+@supports (animation-timeline: view()) {
+  .cases,
+  .evidence {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }

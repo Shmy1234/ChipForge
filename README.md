@@ -47,6 +47,8 @@ The website serves a seeded library of 192 runs produced by `desktop/engine.py s
 | `deep` (64 -> 32 -> 32 -> 10) | 10,620 to 987 | 10.8x | 8x16 / 128 B | 10 of 48 | 0.0% vs 26.3% |
 | `bottleneck` (8 -> 128 -> 8) | 6,960 to 847 | 8.2x | 8x16 / 128 B | 8 of 48 | 0.0% vs 15.3% |
 
+The 0.0% is exact by construction, not a measured accuracy claim. The fitted cycle model uses the same compute and load terms that the simulator adds up, so it reproduces held-out simulated cycles exactly. The coarse baseline, which ignores scratchpad residency, misses by 15 to 32%. The site shows this as "Exact" with the same explanation.
+
 ## Key Engineering Highlights & Tradeoffs
 
 - **Hardware and memory co-design.** Output-stationary accumulation, partial tiles, scratchpad residency and DRAM/SRAM traffic expose why a larger array does not automatically win. The sweep covers rows/columns `{2, 4, 8, 16}` and scratchpads `{128, 256, 512}` B.
@@ -147,6 +149,12 @@ The sequential Yosys sweep reads the checkout's PE RTL and runs hierarchy checks
 For a Windows x64 build install the current project and PyInstaller in a fresh Python 3.11 environment, run `python packaging/build_desktop.py`, then run `./packaging/verify_desktop.ps1` in PowerShell. Optionally pass `-Zig C:\tools\zig\zig.exe` to include the C check. The smoke test extracts into a temporary directory, restricts PATH and checks documents, sources, report, vectors and missing-tool exits.
 
 ## Companion site and Tauri workbench
+
+![ChipForge homepage](docs/images/site-home.png)
+
+![ChipForge dashboard in the guest demo](docs/images/site-dashboard.png)
+
+The homepage hero is an animated systolic array. Operand packets stream in from the west and north edges and a diagonal wavefront lights each processing element in turn, the order a real systolic array fires in. The headline metrics count up from the seeded data, tiles enter staggered, sections reveal on scroll and the example image tilts on hover. A grain and accent-gradient backdrop sits behind every page. All motion stops under `prefers-reduced-motion`, and signed-out visits to `/app` get a 307 to sign-in.
 
 See the [site setup](site/README.md) for the hosted design library and guest demo. The desktop UI bundles the same workbench and a Python simulator sidecar. Install the Rust MSVC toolchain, Windows SDK, WebView2, Node 24 and Python 3.11. Run `npm --prefix site ci`, install the Python project and PyInstaller in `.venv`, then run `./desktop/build.ps1` from PowerShell in the repository root. NSIS output is under `desktop/target/release/bundle/nsis`. The installer is unsigned. Windows SmartScreen may warn about the unknown publisher. Verify the download and build from source if unsure.
 

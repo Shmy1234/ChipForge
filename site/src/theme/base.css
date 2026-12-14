@@ -699,7 +699,7 @@ main {
 }
 @keyframes rise {
   from {
-    opacity: 0;
+    filter: blur(5px);
     transform: translateY(14px);
   }
 }

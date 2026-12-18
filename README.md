@@ -7,6 +7,12 @@ ChipForge couples a cycle-stepped INT8 systolic-array simulator to a held-out ca
 **Sahil Regonda ([Shmy1234](https://github.com/Shmy1234))** ? [Architecture](docs/architecture.md) ? [Verification record](PROGRESS.md)
 
 
+## In short
+
+*AI accelerator design simulation.* I built ChipForge, a simulator for exploring AI accelerator designs. It lets me change processor configurations and memory capacity, then estimate the cost of loading data and performing calculations. I evaluated forty-eight configurations across four synthetic workloads and built a model to rank candidate designs. I fitted it on twelve configurations and evaluated it on the remaining thirty-six against the simulator.
+
+**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+
 ## Headline Performance & Verification Metrics
 
 All numbers below come directly from `python -m chipforge report` (seed `1234`, synthetic `16 -> 24 -> 10` workload, batch `8`, `8` B/cycle bus). Cycles are from the Python simulator, not RTL. Area is in arbitrary units from a linear estimate. Energy uses uncalibrated per-operation constants. None is measured on hardware.

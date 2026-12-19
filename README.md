@@ -11,7 +11,7 @@ ChipForge couples a cycle-stepped INT8 systolic-array simulator to a held-out ca
 
 *AI accelerator design simulation.* I built ChipForge, a simulator for exploring AI accelerator designs. It lets me change processor configurations and memory capacity, then estimate the cost of loading data and performing calculations. I evaluated forty-eight configurations across four synthetic workloads and built a model to rank candidate designs. I fitted it on twelve configurations and evaluated it on the remaining thirty-six against the simulator.
 
-**Walkthrough video:** [watch the 2-minute captioned demo](docs/media/walkthrough.mp4). It has no voiceover; captions are burned in, and an [SRT copy](docs/media/walkthrough.srt) is alongside.
+**Walkthrough video:** [watch the two-minute demo](docs/media/walkthrough.mp4). It walks through the real app, the key code and the measured results, with music, sound effects and burned-in captions. An [SRT copy](docs/media/walkthrough.srt) and the [image credits](docs/media/walkthrough-credits.md) are alongside.
 
 ## Headline Performance & Verification Metrics
 

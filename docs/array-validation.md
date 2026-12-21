@@ -19,6 +19,12 @@ The existing bench checks final sums and holds during a modeled load. Its cycle 
 
 Icarus 12.0 and Verilator 5.020 each matched 605 edges (6,656 individual sums), including 167 disabled edges and 45 clears across 4x4, 2x4 and 4x2 arrays. Seeds 15, 2026 and 65537 exercise full K=8, singleton and partial K=13 tiles, signed extrema, consecutive stalls with changing inputs and a clear during propagation. The short traces do not exercise accumulator overflow. An initial bench scanning directly into DUT pins returned zero instead of -16256 on Verilator edge 2. Staging the scanned values before explicitly driving the pins resolved the disagreement without an RTL change.
 
+### Forwarding after clear
+
+Edge 4 asserts clear and enable together. Edge 5 drives 3 on every A lane and 5 on every B lane in place of the first zero drain. Only the top-left sum should be nonzero (15). The remaining zero drain and tile schedules keep their original lengths.
+
+In separate scratch copies of the RTL, we gated the clear assignment for either `a_reg` or `b_reg` with `if (!en)`. With seed 15, Icarus accepted both faults with the old zero drain on all three shapes. With the new inputs, each fault first failed at edge 5 on every shape. Retained A produced -640 at (0, 1) and retained B produced 381 at (1, 0), using zero-based coordinates. The unchanged RTL passed.
+
 ## Independent schedule comparison
 
 SCALE-Sim 2.0.2 output-stationary compute demand matrices and ChipForge agree on every input address and idle slot for one 4x4 fold per case. Positive row-major IDs distinguish data from padding. SCALE-Sim idle -1 maps to ChipForge zero. Output request counts are checked, but output ordering and arithmetic are outside this comparison.

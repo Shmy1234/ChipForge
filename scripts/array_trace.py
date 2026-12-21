@@ -45,7 +45,8 @@ def stimulus(rows: int, cols: int, seed: int) -> Iterator[Pins]:
     yield 0, 1, pack([128] * rows, 8), pack([127] * cols, 8)
     yield 0, 0, 255, 255
     yield 1, 1, 128, 128
-    for _ in range(rows + cols):
+    yield 0, 1, pack([3] * rows, 8), pack([5] * cols, 8)
+    for _ in range(rows + cols - 1):
         yield 0, 1, 0, 0
     for m, k, n in [(rows, 8, cols), (1, 1, 1), (rows - 1, 13, cols - 1)]:
         a = [[rng.randint(-128, 127) for _ in range(k)] for _ in range(m)]

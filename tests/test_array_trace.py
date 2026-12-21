@@ -1,4 +1,6 @@
+import pytest
 from scripts.array_trace import trace
+from scripts.validate_array import check
 
 
 def test_signed_wavefront_stall_and_clear() -> None:
@@ -21,3 +23,11 @@ def test_signed_wavefront_stall_and_clear() -> None:
         zero,
         zero,
     ]
+
+
+def test_rejects_incomplete_and_incorrect_simulator_output() -> None:
+
+    with pytest.raises(ValueError, match="edge count"):
+        check("", [0])
+    with pytest.raises(ValueError, match="edge 2"):
+        check("ACC 0\nACC 1", [0, 2])

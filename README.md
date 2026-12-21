@@ -135,7 +135,7 @@ On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/
 - The workload is synthetic and dense-only; there is no trained-model accuracy evaluation.
 - Calibration uses one seed and compares against the Python cycle-stepped simulator; RTL stalls and hardware memory latency are not yet modeled or measured.
 - Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. The RTL check also runs the output-stationary PE array at every sweep size (rows and cols in 2, 4, 8, 16; 16 shapes, 8 tiles each) and matches `arraysim` outputs and cycle counts.
-- Portable Windows desktop ZIP: `python packaging/build_desktop.py` (PyInstaller in an isolated venv) writes `artifacts/release/chipforge-desktop-<version>-win64.zip`. The ZIP includes LICENSE, README.txt and NOTICES.txt. The compiler and simulator are not bundled; see README.txt in the ZIP for the native and WSL setup. `chipforge desktop` opens a Tk workbench that runs the same report and checks. Scratchpad and DRAM load timing in RTL are pending.
+- Portable Windows desktop ZIP: `python packaging/build_desktop.py` (PyInstaller in an isolated venv) writes `artifacts/release/chipforge-desktop-<version>-win64.zip`. The ZIP includes LICENSE, README.txt and NOTICES.txt. The compiler and simulator are not bundled; see README.txt in the ZIP for the native and WSL setup. `chipforge desktop` opens a Tk workbench that runs the same report and checks. The RTL bench holds the array during modeled loads. The array has no scratchpad or DRAM controller.
 - Area and energy remain uncalibrated models. The separate Yosys sweep estimates generic resources only.
 - [Independent INT8 validation](docs/array-validation.md) covers every accumulator on 605 edges per simulator, three SCALE-Sim schedules and a Xilinx 7-series synthesis estimate.
 
@@ -154,6 +154,10 @@ python scripts/synthesize.py
 The sequential Yosys sweep reads the checkout's PE RTL and runs hierarchy checks, process conversion, optimization and structural checks. It writes `artifacts/synthesis/pe_array.json` after all 16 shapes pass. Each PE has one signed 8x8 multiply with a 16-bit result and one 32-bit accumulator. Unused edge forwarding registers are optimized away. The checker expects the width-specific generic cell names emitted by Yosys 0.23. A different optimization or naming convention requires review. These counts provide no timing, physical area or power measurement.
 
 For a Windows x64 build install the current project and PyInstaller in a fresh Python 3.11 environment, run `python packaging/build_desktop.py`, then run `./packaging/verify_desktop.ps1` in PowerShell. Optionally pass `-Zig C:\tools\zig\zig.exe` to include the C check. The smoke test extracts into a temporary directory, restricts PATH and checks documents, sources, report, vectors and missing-tool exits.
+
+## Offline Windows exploration
+
+[Build and check both desktop apps](docs/offline-windows.md) without an account. The portable Tk app writes the same 48-point JSON sweep as the installed CLI. The Tauri app runs the bundled simulator for the small synthetic workload. Select rows, columns and scratchpad size to inspect a point. Editing the seed clears the old results until a new run succeeds. The four-workload catalog belongs to the site.
 
 ## Companion site and Tauri workbench
 

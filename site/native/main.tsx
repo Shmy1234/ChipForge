@@ -10,7 +10,7 @@ import "@fontsource/ibm-plex-mono/400.css";
 function Desktop() {
   const [host, address] = useState("");
   const [runs, load] = useState<Run[]>([]);
-  const [seed, set] = useState(grid[0].seed);
+  const [seed, set] = useState(String(grid[0].seed));
   const [email, sign] = useState("");
   const [busy, wait] = useState(false);
   const [message, say] = useState("");
@@ -49,7 +49,8 @@ function Desktop() {
         onSubmit={(e) => {
           e.preventDefault();
           void perform(async () => {
-            load(await invoke<Run[]>("simulate", { seed }));
+            load([]);
+            load(await invoke<Run[]>("simulate", { seed: Number(seed) }));
           });
         }}
       >
@@ -61,7 +62,12 @@ function Desktop() {
             min="0"
             max="4294967295"
             value={seed}
-            onChange={(e) => set(Number(e.target.value))}
+            disabled={busy}
+            onChange={(e) => {
+              set(e.target.value);
+              load([]);
+              say("");
+            }}
           />
         </label>
         <button disabled={busy} className="primary">

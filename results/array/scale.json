@@ -1,0 +1,33 @@
+{
+  "scalesim": "2.0.2",
+  "numpy": "1.26.4",
+  "os_4x4_matching_inputs": [
+    {
+      "mkn": [
+        4,
+        8,
+        4
+      ],
+      "scale_demand_steps": 14,
+      "chipforge_including_clear": 15
+    },
+    {
+      "mkn": [
+        3,
+        13,
+        3
+      ],
+      "scale_demand_steps": 19,
+      "chipforge_including_clear": 20
+    },
+    {
+      "mkn": [
+        1,
+        1,
+        1
+      ],
+      "scale_demand_steps": 7,
+      "chipforge_including_clear": 8
+    }
+  ]
+}

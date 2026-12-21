@@ -137,6 +137,7 @@ On Windows, use Git Bash: `bash ./verify --fast`. Verification runs Ruff format/
 - Bit-exact checks: `chipforge c-check --cc "zig cc"` (C99 reference) and `chipforge rtl-check` (Icarus Verilog 11+, simulated) both compare against the Python reference on 484 requantization vectors and 208 eight-lane MAC vectors. The RTL check also runs the output-stationary PE array at every sweep size (rows and cols in 2, 4, 8, 16; 16 shapes, 8 tiles each) and matches `arraysim` outputs and cycle counts.
 - Portable Windows desktop ZIP: `python packaging/build_desktop.py` (PyInstaller in an isolated venv) writes `artifacts/release/chipforge-desktop-<version>-win64.zip`. The ZIP includes LICENSE, README.txt and NOTICES.txt. The compiler and simulator are not bundled; see README.txt in the ZIP for the native and WSL setup. `chipforge desktop` opens a Tk workbench that runs the same report and checks. Scratchpad and DRAM load timing in RTL are pending.
 - Area and energy remain uncalibrated models. The separate Yosys sweep estimates generic resources only.
+- [Independent INT8 validation](docs/array-validation.md) covers every accumulator on 605 edges per simulator, three SCALE-Sim schedules and a Xilinx 7-series synthesis estimate.
 
 ## CPU-only verification
 

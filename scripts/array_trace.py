@@ -42,7 +42,7 @@ def tile(a: list[list[int]], b: list[list[int]], rows: int, cols: int) -> Iterat
 def stimulus(rows: int, cols: int, seed: int) -> Iterator[Pins]:
     rng = Random(seed)
     yield 1, 0, 0, 0
-    yield 0, 1, 128, 127
+    yield 0, 1, pack([128] * rows, 8), pack([127] * cols, 8)
     yield 0, 0, 255, 255
     yield 1, 1, 128, 128
     for _ in range(rows + cols):

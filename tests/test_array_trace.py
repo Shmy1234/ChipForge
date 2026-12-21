@@ -26,7 +26,6 @@ def test_signed_wavefront_stall_and_clear() -> None:
 
 
 def test_rejects_incomplete_and_incorrect_simulator_output() -> None:
-
     with pytest.raises(ValueError, match="edge count"):
         check("", [0])
     with pytest.raises(ValueError, match="edge 2"):

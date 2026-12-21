@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: sudo apt-get update && sudo apt-get install -y iverilog gcc yosys xvfb xauth
+      - run: sudo apt-get update && sudo apt-get install -y iverilog verilator g++ make gcc yosys xvfb xauth
       - run: python -m pip install -r requirements-dev.txt -e .
       - run: xvfb-run -a python -m pytest -q
       - run: chipforge c-check --cc gcc --out artifacts/c
@@ -28,6 +28,13 @@ jobs:
         with:
           name: generic-pe-estimates
           path: artifacts/synthesis/pe_array.json
+      - run: python -m pip install --no-deps -r scripts/requirements-scale.txt
+      - run: python -m scripts.validate_array && python -m scripts.compare_scale
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: array-validation
+          path: artifacts/array/
 
   desktop-zip:
     runs-on: windows-2022

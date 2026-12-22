@@ -1,7 +1,5 @@
 # ChipForge progress
 
-Issue #20 on `work/20-desktop-selection` keeps the selected design through seed edits, failures and reruns. Clearing results hides evidence and Library actions. A missing design in a partial sweep leaves the controls available with a warning.
+Issue #22 documents the edge-5 regression, the limits of the [independent checks](docs/array-validation.md) and the [offline Windows retry](docs/offline-windows.md). The [reproduction guide](docs/reproduction.md) retains the synthetic workloads, CPU checks and build instructions.
 
-[Windows reproduction and package hashes](docs/offline-windows.md) record the reset in the prior Tauri ZIP and the uncaught filesystem error in the stale Tk ZIP. Both rebuilds passed recovery checks for the installed offline workflow. Engine sweeps matched 96 CLI points. Tk retries preserved the blocker and matched CLI report bytes. No installation, sign-in or upload was tested.
-
-[Array validation](docs/array-validation.md) is unchanged. Package comparisons use a shared model. No physical measurements were made. Owner review is next.
+A clean Python 3.11 install produced 48 configurations and 17 front points at seed 1234. The unaligned workload reached 1.03% maximum held-out error. The desktop and CLI share the report model. Hardware and packaged UI observations come from the existing records. No physical measurements were made.

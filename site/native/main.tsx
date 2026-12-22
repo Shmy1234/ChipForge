@@ -50,7 +50,11 @@ function Desktop() {
           e.preventDefault();
           void perform(async () => {
             load([]);
-            load(await invoke<Run[]>("simulate", { seed: Number(seed) }));
+            const next = await invoke<Run[]>("simulate", {
+              seed: Number(seed),
+            });
+            if (!next.length) say("No configurations available for this seed.");
+            load(next);
           });
         }}
       >
@@ -74,24 +78,22 @@ function Desktop() {
           Run locally
         </button>
       </form>
-      {runs.length > 0 && (
-        <Workbench
-          live={runs}
-          action={(r) => (
-            <button
-              disabled={busy || !email}
-              onClick={() =>
-                perform(async () => {
-                  await invoke("push", { id: r.id });
-                  say("Saved to Library.");
-                })
-              }
-            >
-              Push to Library
-            </button>
-          )}
-        />
-      )}
+      <Workbench
+        live={runs}
+        action={(r) => (
+          <button
+            disabled={busy || !email}
+            onClick={() =>
+              perform(async () => {
+                await invoke("push", { id: r.id });
+                say("Saved to Library.");
+              })
+            }
+          >
+            Push to Library
+          </button>
+        )}
+      />
       <p role="status">{busy ? "Working…" : message}</p>
       {email ? (
         <p>Connected as {email}. Close ChipForge to disconnect.</p>

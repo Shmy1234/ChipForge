@@ -52,7 +52,8 @@ export function Workbench({
   action: (r: Run) => React.ReactNode;
 }) {
   const [settings, set] = useState(initial);
-  const r = choose(settings, live)!;
+  if (live?.length === 0) return null;
+  const r = choose(settings, live);
   return (
     <>
       <div className="row pick">
@@ -85,8 +86,16 @@ export function Workbench({
           </label>
         ))}
       </div>
-      <Evidence r={r} />
-      <div className="row">{action(r)}</div>
+      {r ? (
+        <>
+          <Evidence r={r} />
+          <div className="row">{action(r)}</div>
+        </>
+      ) : (
+        <p role="alert">
+          Selected configuration unavailable. Choose another design.
+        </p>
+      )}
     </>
   );
 }

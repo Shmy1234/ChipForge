@@ -1,7 +1,7 @@
 # ChipForge progress
 
-Issue #18 on `work/18-offline-desktop` verifies the installed wheel, Tk ZIP and production Tauri binaries outside the checkout. [Reproduction and evidence](docs/offline-windows.md) cover two seeds, three selections, missing tools and recovery. Tk reports file errors in the window. Editing the Tauri seed clears stale results.
+Issue #20 on `work/20-desktop-selection` keeps the selected design through seed edits, failures and reruns. Clearing results hides evidence and Library actions. A missing design in a partial sweep leaves the controls available with a warning.
 
-The installed CLI and Tk reports matched byte for byte. Both 48-point engine sweeps and the selected WebView2 metrics matched the CLI. NSIS installation and online services remain untested. Owner review is next.
+[Windows reproduction and package hashes](docs/offline-windows.md) record the reset in the prior Tauri ZIP and the uncaught filesystem error in the stale Tk ZIP. Both rebuilds passed recovery checks for the installed offline workflow. Engine sweeps matched 96 CLI points. Tk retries preserved the blocker and matched CLI report bytes. No installation, sign-in or upload was tested.
 
-[Array validation](docs/array-validation.md) remains unchanged. RTL simulation and FPGA mapping provide no physical timing or power measurements.
+[Array validation](docs/array-validation.md) is unchanged. Package comparisons use a shared model. No physical measurements were made. Owner review is next.

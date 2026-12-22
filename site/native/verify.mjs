@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, mkdtempSync } from "node:fs";
+import { readFileSync, mkdtempSync, copyFileSync, renameSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
-const [folder, cli] = process.argv.slice(2).map((p) => resolve(p));
+const [source, cli] = process.argv.slice(2).map((p) => resolve(p));
+const folder = mkdtempSync(join(tmpdir(), "ChipForge package "));
+for (const file of ["chipforge-desktop.exe", "engine.exe"])
+  copyFileSync(join(source, file), join(folder, file));
 const cwd = mkdtempSync(join(folder, "Offline run "));
 const env = {
   ...Object.fromEntries(
@@ -57,6 +61,17 @@ async function select(page, points, rows, cols, bytes) {
   ]) {
     await page.getByLabel(name).selectOption(String(value));
   }
+  await check(page, points, rows, cols, bytes);
+}
+
+async function check(page, points, rows, cols, bytes) {
+  await expect(page.locator(".pick select")).toHaveCount(3);
+  for (const [name, value] of Object.entries({
+    Rows: rows,
+    Columns: cols,
+    Scratchpad: bytes,
+  }))
+    await expect(page.getByLabel(name)).toHaveValue(String(value));
   const p = points.find(
     (r) => r.rows === rows && r.cols === cols && r.scratch_bytes === bytes,
   );
@@ -72,13 +87,48 @@ async function select(page, points, rows, cols, bytes) {
   console.log(rows, cols, bytes, p.cycles, "cycles");
 }
 
+async function stale(page) {
+  await expect(page.locator(".evidence")).toHaveCount(0);
+  await expect(page.getByText("Push to Library")).toHaveCount(0);
+}
+
+async function simulate(page, seed) {
+  const run = page.getByRole("button", { name: "Run locally" });
+  const input = page.getByLabel("Simulation seed");
+  await run.click();
+  await expect(input).toBeDisabled();
+  await expect(run).toBeDisabled();
+  await stale(page);
+  await expect(page.locator(".evidence")).toContainText("seed " + seed, {
+    timeout: 120000,
+  });
+  await expect(input).toBeEnabled();
+  await expect(run).toBeEnabled();
+  await expect(page.getByText("Push to Library")).toBeDisabled();
+}
+
+async function missingEngine(page) {
+  const engine = join(folder, "engine.exe");
+  const run = page.getByRole("button", { name: "Run locally" });
+  renameSync(engine, engine + ".held");
+  try {
+    await run.click();
+    await expect(run).toBeEnabled();
+    await expect(page.getByLabel("Simulation seed")).toBeEnabled();
+    await expect(page.getByRole("status")).toHaveText(/engine|os error 2/i);
+    await stale(page);
+    console.log("Missing engine reported");
+  } finally {
+    renameSync(engine + ".held", engine);
+  }
+}
+
 async function exercise(page, first, second) {
   const input = page.getByLabel("Simulation seed");
   const run = page.getByRole("button", { name: "Run locally" });
-  const result = page.locator(".evidence");
+
   await input.fill("1234");
-  await run.click();
-  await expect(result).toContainText("seed 1234", { timeout: 120000 });
+  await simulate(page, "1234");
   await select(page, first, 2, 2, 128);
   await select(page, first, 8, 16, 512);
   for (const value of ["", "-1", "4294967296", "1.5"]) {
@@ -86,13 +136,18 @@ async function exercise(page, first, second) {
     await expect(input).toHaveValue(value);
     await run.click();
     await expect(page.locator("input:invalid[type=number]")).toHaveCount(1);
-    await expect(result).toHaveCount(0);
-    await expect(page.getByText("Push to Library")).toHaveCount(0);
+    await stale(page);
   }
   await input.fill("7");
-  await run.click();
-  await expect(result).toContainText("seed 7", { timeout: 120000 });
+  await stale(page);
+  await simulate(page, "7");
+  await check(page, second, 8, 16, 512);
+  await missingEngine(page);
+  await simulate(page, "7");
+  await check(page, second, 8, 16, 512);
   await select(page, second, 4, 8, 256);
+  await simulate(page, "7");
+  await check(page, second, 4, 8, 256);
   await expect(page.getByText("Push to Library")).toBeDisabled();
 }
 

@@ -1,5 +1,7 @@
 # Upstream audit (2026-12-12)
 
+This dated audit records earlier decisions. See the current scope below.
+
 Sources: cached metadata in `../.plans/build/upstream/*.json` plus the upstream files read at the pinned SHA. No code was copied.
 
 | Upstream | SHA / activity | License | Files read | Decision |
@@ -26,3 +28,9 @@ Sources: cached metadata in `../.plans/build/upstream/*.json` plus the upstream 
 - MAC vectors: 8 int8 lanes, an int32 bias, then requantization (208 vectors, including all -128 lanes and int32 bias extremes). RTL `mac_requant.sv` is a clocked accumulator that feeds `requant`.
 - Desktop: a Tk workbench (`chipforge desktop`) runs the report, C and RTL checks. It reuses `workflow.py`, so the CLI and desktop share one code path.
 - Mutants: C without the rounding term fails 112/484 requant and 17/208 MAC. RTL MAC with an unsigned product extension fails 122/208.
+
+## Current scope
+
+The original 4x4 tile result above is historical. The current Icarus sweep covers 16 shapes. [Independent checks](array-validation.md) use a separate input-history oracle under Icarus and Verilator, compare three output-stationary schedules with SCALE-Sim and map one array with Yosys for Xilinx 7-series. These checks use neither cocotb nor OpenROAD. The schedule comparison covers operand requests, with no claim of end-to-end cycle equivalence or measured hardware performance.
+
+[Desktop parity](offline-windows.md) checks the packaging and user controls against the Python CLI. All three interfaces share the simulator. Agreement cannot independently establish its accuracy. The site catalog spans four workloads while the offline apps simulate the small workload.

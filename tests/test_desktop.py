@@ -71,3 +71,17 @@ def test_workbench_shows_empty_state_until_first_run(root: tk.Tk) -> None:
     assert bench.log.winfo_manager() == "pack"
     assert [button.pack_info()["side"] for button in bench.buttons] == ["left"]
     assert root.minsize() == (640, 420)
+
+
+def test_blocked_output_can_retry_without_restarting(tmp_path: Path, root: tk.Tk) -> None:
+    blocked = tmp_path / "report"
+    blocked.write_text("existing file", encoding="utf-8")
+    bench = Workbench(root, build_actions(tmp_path, 7, tools()), 7)
+    bench.buttons[0].invoke()
+    assert "failed (exit 2)" in bench.status.cget("text")
+    assert str(blocked) in bench.log.get("1.0", "end")
+    assert blocked.read_text(encoding="utf-8") == "existing file"
+    blocked.rename(tmp_path / "preserved")
+    bench.buttons[0].invoke()
+    assert bench.status.cget("text").endswith(": ok")
+    assert (blocked / "report.json").is_file()

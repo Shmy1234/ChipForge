@@ -138,7 +138,10 @@ class Workbench:
     def run(self, name: str, action: Action) -> str:
         self.status.configure(text=f"Running: {name}")
         self.root.update_idletasks()
-        code, lines = action()
+        try:
+            code, lines = action()
+        except OSError as exc:
+            code, lines = 2, [f"chipforge: {exc.strerror} ({exc.filename or name})"]
         if self.empty.winfo_manager():
             self.empty.pack_forget()
             self.log.pack(fill="both", expand=True)

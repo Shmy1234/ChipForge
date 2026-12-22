@@ -1,7 +1,7 @@
 # ChipForge progress
 
-Issue #15 on `work/15-array-validation` adds independent edge checks, Xilinx 7-series mapping and SCALE-Sim schedule comparison. The synthesizable array is unchanged. Both simulators matched 605 edges each. See [reproduction and limitations](docs/array-validation.md).
+Issue #18 on `work/18-offline-desktop` verifies the installed wheel, Tk ZIP and production Tauri binaries outside the checkout. [Reproduction and evidence](docs/offline-windows.md) cover two seeds, three selections, missing tools and recovery. Tk reports file errors in the window. Editing the Tauri seed clears stale results.
 
-Issue #17 replaces the first zero drain after simultaneous clear and enable with nonzero operands. Icarus detected each retained forwarding register at edge 5 on all three shapes. The trace lengths are unchanged.
+The installed CLI and Tk reports matched byte for byte. Both 48-point engine sweeps and the selected WebView2 metrics matched the CLI. NSIS installation and online services remain untested. Owner review is next.
 
-The hardware workflow retains the 16-shape sweep and desktop packaging. Owner review with the protected-change label is next. Physical timing, power and pin fit remain unverified.
+[Array validation](docs/array-validation.md) remains unchanged. RTL simulation and FPGA mapping provide no physical timing or power measurements.
